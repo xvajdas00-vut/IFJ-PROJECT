@@ -45,7 +45,8 @@ Každý `.c` soubor má odpovídající `.h` soubor, kde jsou deklarovány funkc
      * @param x 
      * @param a 
      */
-    void test(int x, int a){
+    void test(int x, int a)
+    {
         return
     }
     ```
@@ -60,8 +61,9 @@ Každý `.c` soubor má odpovídající `.h` soubor, kde jsou deklarovány funkc
 
 4. **Chyby a hlášky:** jednotně, anglicky např. `ERROR: Lexical error`. (pozdeji kdyztak upresnime)
 
-5. **Nastavený formáter** Clang Format, 
-    - VSCode Extension - https://marketplace.visualstudio.com/items?itemName=xaver.clang-format
+5. **Nastavený formáter a linter** Clang Format,
+    - VSCode Extension - Linter - https://marketplace.visualstudio.com/items?itemName=CS128.cs128-clang-tidy
+    - VSCode Extension - Formater - https://marketplace.visualstudio.com/items?itemName=xaver.clang-format
     - !! Je potřeba ještě stáhnout clang formater do pc 
     - Linux(fedora): sudo dnf install clang-tools-extra
     - macOS: brew install clang-format
@@ -95,9 +97,7 @@ refactor: přesun tabulky symbolů do samostatného modulu
 4. **Před commitem:**
 - Projekt se **kompiluje bez chyb** (v pozdejsich fazich)
 - Testy projdou (`make test`) (kdyz nejake budou)
-- Použij `clang-format` nebo `astyle` (mozne formatery Ccka)
-- https://marketplace.visualstudio.com/items?itemName=xaver.clang-format
-- 
+- Použij `clang-format a clang-tidy (linter)`
 
 ---
 
