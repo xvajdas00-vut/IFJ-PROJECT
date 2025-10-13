@@ -60,6 +60,13 @@ Každý `.c` soubor má odpovídající `.h` soubor, kde jsou deklarovány funkc
 
 4. **Chyby a hlášky:** jednotně, anglicky např. `ERROR: Lexical error`. (pozdeji kdyztak upresnime)
 
+5. **Nastavený formáter** Clang Format, 
+    - VSCode Extension - https://marketplace.visualstudio.com/items?itemName=xaver.clang-format
+    - !! Je potřeba ještě stáhnout clang formater do pc 
+    - Linux(fedora): sudo dnf install clang-tools-extra
+    - macOS: brew install clang-format
+    - Windows: nainstalovat LLVM a přidat clang-format.exe do PATH
+
 ---
 
 ## 🔄 Pravidla pro Git a commity
@@ -89,6 +96,8 @@ refactor: přesun tabulky symbolů do samostatného modulu
 - Projekt se **kompiluje bez chyb** (v pozdejsich fazich)
 - Testy projdou (`make test`) (kdyz nejake budou)
 - Použij `clang-format` nebo `astyle` (mozne formatery Ccka)
+- https://marketplace.visualstudio.com/items?itemName=xaver.clang-format
+- 
 
 ---
 
