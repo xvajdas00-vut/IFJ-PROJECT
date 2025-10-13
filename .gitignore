@@ -1,0 +1,13 @@
+# Binárky a objektové soubory
+/build/
+*.o
+*.exe
+*.out
+
+# VSCode - ignorovat jen uživatelská nastavení
+.vscode/launch.json
+.vscode/*.history
+
+# Mac/Linux swap / temp
+*.swp
+*.DS_Store
