@@ -72,4 +72,12 @@ int getNextToken(Scanner *scanner, Token *token);
  */
 TokenType identifyKeyword(const char *str);
 
+/**
+ * @brief Read and validate mandatory IFJ25 prologue (import "ifj25" for Ifj)
+ * @param scanner Scanner state
+ * @return 0 if valid, 1 otherwise
+ */
+int readPrologue(Scanner *scanner);
+
+
 #endif // SCANNER_H
