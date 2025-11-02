@@ -92,46 +92,57 @@ typedef struct AstDataExpression
 typedef struct AstDataIf
 typedef struct AstDataBlock
 
-
+() {} BRACK
 ### Gramatika WIP
 
-    <program>       :: <import> EOL
-    <import>        :: KW_IMPORT ID KW_FOR ID EOL
-    <class_dec>     :: KW_CLASS id RCURL <st_list> RCURL EOF
-    <st_list>       :: <statement> <st_list_prime> | epsilon 
-    <st_list_prime> :: <statement> <st_list_prime> | epsilon
-    <statement>     :: <fun_dec>
-                        | <if_stmt>
-                        | <elsestmt>
-                        | <return> 
-                        | <var_dec>
 
-    <fun_dec>       :: KW_STATIC ID fun_dec_tail
-    <fun_dec_tail>  :: LPAR <params> RPAR LCURL 
-                        | LCURL EOL 
-                        | KW_ASSIGN LPAR <params> RPAR LCURL EOL
-    <params>        :: ID <params_prime> 
-                        | epsilon
-    <params_prime>  :: , ID <params_prime> 
-                        | epsilon
-    <fun_cal>       :: ID 
-    <return>        :: KW_RETURN return_prime
-    <return_prime>  :: epsilon 
-                        | INT_LITERAL 
-                        | ID 
-                        | STRING_LITERAL
-    <if>            :: LPAR <exp> RPAR LCURL EOL <st_list> RCURL EOL <else>
-    <else>          :: RCURL EOL <st_list> RCURL EOL 
-                        | epsilon
-    <exp>           :: <term> <exp_tail>
-    <exp_tail>      :: + <term> <exp_tail> 
-                        | - <term> <exp_tail>
-    <term>          :: <factor> <term_tail> 
-                        | <factor> <term_tail>
-    <term_tail>     :: * <factor> <term_tail> 
-                        | / <factor> <term_tail> |epsilon
-    <factor>        :: ID 
-                        | STRING_LITERAL 
-                        | BOOL_LITERAL 
-                        | FLOAT_LITERAL 
-                        | etc
+    <program>       :: <class_dec> EOF
+    <class_dec>     :: KW_CLASS IDENTIFIER  <block>
+
+    <st_list>       :: { <statement> } // 0 nebo vicekrat
+
+    <statement>     :: <ifj>
+    <statement>     :: <block>
+    <statement>     :: <return>
+    <statement>     :: <fun_dec>
+    <statement>     :: <if_stmt>
+    <statement>     :: <var_dec>
+    <statement>     :: <var_assign>
+    <statement>     :: <fun_call>
+
+    <fun_dec>       :: KW_STATIC IDENTIFIER fun_dec_tail
+    <fun_call>      :: IDENTIFIER LPAR <exp> {, <exp>} RPAR EOL
+    <fun_dec_tail>  :: LPAR <params> RPAR <block>
+    <fun_dec_tail>  :: KW_ASSIGN LPAR <params> RPAR <block>
+    <fun_dec_tail>  :: <block>
+
+    <identifier_stmt> :: IDENTIFIER <fun_call_tail>
+    <id_stmt_tail> :: LPAR <exp> {, exp} RPAR EOL 
+
+    <params>        :: <id> <params_prime> | epsilon
+    <params_prime>  :: , <id> <params_prime> | epsilon
+
+    <block>         :: LCURL EOL <st_list> EOL RCURLY EOL
+    
+    <var_dec>       :: KW_VAR <id> EOL
+    <var_assign>    :: <id> KW_ASSIGN <exp> EOL
+
+    <ifj>           :: KW_IFJ DOT <ifj_tail>
+    
+    <ifj_tail>      :: <id> LPAR <exp> RPAR
+    <ifj_tail>      :: EOL <id> LPAR <exp> RPAR
+
+
+    <return>        :: KW_RETURN <exp> | KW_RETURN
+
+    <if_stmt>       :: KW_IF LPAR <exp> RPAR <block> <else_if_stmt>
+    
+    <else_if_stmt>  :: KW_ELSE_IF LPAR <exp> RPAR <block> <else_stmt>
+    <else_if_stmt>  :: <else_stmt>
+    
+    <else_stmt>     :: KW_ELSE <block> | epsilon
+    
+    <exp>           :: {precedence_table}
+    
+    <id>            :: IDENTIFIER
+    <id>            :: GLOBAL_IDENTFIER
