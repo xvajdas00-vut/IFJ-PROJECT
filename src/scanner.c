@@ -5,10 +5,11 @@
  */
 
 #include "scanner.h"
-#include <stdlib.h>
-#include <string.h>
+
 #include <ctype.h>
 #include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 // ==================== HELPER FUNCTIONS ====================
 
@@ -29,7 +30,7 @@ static bool ifjIsWhitespace(int ifjChar)
  */
 static bool ifjIsIdentifierStart(int ifjChar)
 {
-    return isalpha(ifjChar);
+    return isalpha(ifjChar) || ifjChar == '_';
 }
 
 /**
@@ -65,12 +66,9 @@ static TokenValue *ifjAllocTokenValue(void)
  */
 static int ifjHexToInt(int ifjHexChar)
 {
-    if (ifjHexChar >= '0' && ifjHexChar <= '9')
-        return ifjHexChar - '0';
-    if (ifjHexChar >= 'a' && ifjHexChar <= 'f')
-        return ifjHexChar - 'a' + 10;
-    if (ifjHexChar >= 'A' && ifjHexChar <= 'F')
-        return ifjHexChar - 'A' + 10;
+    if (ifjHexChar >= '0' && ifjHexChar <= '9') return ifjHexChar - '0';
+    if (ifjHexChar >= 'a' && ifjHexChar <= 'f') return ifjHexChar - 'a' + 10;
+    if (ifjHexChar >= 'A' && ifjHexChar <= 'F') return ifjHexChar - 'A' + 10;
     return -1;
 }
 
@@ -82,25 +80,15 @@ TokenType identifyKeyword(const char *ifjStr)
     {
         const char *ifjKeyword;
         TokenType ifjType;
-    } ifjKeywords[] = {
-        {"class", KW_CLASS},
-        {"if", KW_IF},
-        {"else", KW_ELSE},
-        {"is", KW_IS},
-        {"null", KW_VAL_NULL},
-        {"return", KW_RETURN},
-        {"var", KW_VAR},
-        {"while", KW_WHILE},
-        {"Ifj", KW_IFJ},
-        {"static", KW_STATIC},
-        {"import", KW_IMPORT},
-        {"for", KW_FOR},
-        {"Num", KW_TYPE_NUM},
-        {"String", KW_TYPE_STRING},
-        {"Null", KW_TYPE_NULL},
-        {"Bool", KW_TYPE_BOOL},
-        {NULL, IDENTIFIER}
-    };
+    } ifjKeywords[] = {{"class", KW_CLASS},    {"if", KW_IF},
+                       {"else", KW_ELSE},      {"is", KW_IS},
+                       {"null", KW_VAL_NULL},  {"return", KW_RETURN},
+                       {"var", KW_VAR},        {"while", KW_WHILE},
+                       {"Ifj", KW_IFJ},        {"static", KW_STATIC},
+                       {"import", KW_IMPORT},  {"for", KW_FOR},
+                       {"Num", KW_TYPE_NUM},   {"String", KW_TYPE_STRING},
+                       {"Null", KW_TYPE_NULL}, {"Bool", KW_TYPE_BOOL},
+                       {NULL, IDENTIFIER}};
 
     for (int ifjIdx = 0; ifjKeywords[ifjIdx].ifjKeyword != NULL; ifjIdx++)
     {
@@ -122,32 +110,43 @@ TokenType identifyKeyword(const char *ifjStr)
  * @param ifjLength Current string length
  * @return 0 on success, 1 on error
  */
-static int ifjProcessEscape(Scanner *ifjScanner, char **ifjBuffer, 
-                           size_t *ifjCapacity, size_t *ifjLength)
+static int ifjProcessEscape(Scanner *ifjScanner, char **ifjBuffer, size_t *ifjCapacity,
+                            size_t *ifjLength)
 {
     int ifjChar = fgetc(ifjScanner->source);
     char ifjEscaped = 0;
 
     switch (ifjChar)
     {
-        case '"':  ifjEscaped = '"';  break;
-        case 'n':  ifjEscaped = '\n'; break;
-        case 'r':  ifjEscaped = '\r'; break;
-        case 't':  ifjEscaped = '\t'; break;
-        case '\\': ifjEscaped = '\\'; break;
-        case '0':  ifjEscaped = '\0'; break;
+        case '"':
+            ifjEscaped = '"';
+            break;
+        case 'n':
+            ifjEscaped = '\n';
+            break;
+        case 'r':
+            ifjEscaped = '\r';
+            break;
+        case 't':
+            ifjEscaped = '\t';
+            break;
+        case '\\':
+            ifjEscaped = '\\';
+            break;
+        case '0':
+            ifjEscaped = '\0';
+            break;
         case 'x':
         {
             // Hex escape sequence \xdd
             int ifjHex1 = fgetc(ifjScanner->source);
             int ifjHex2 = fgetc(ifjScanner->source);
-            
+
             int ifjVal1 = ifjHexToInt(ifjHex1);
             int ifjVal2 = ifjHexToInt(ifjHex2);
-            
-            if (ifjVal1 == -1 || ifjVal2 == -1)
-                return 1;
-            
+
+            if (ifjVal1 == -1 || ifjVal2 == -1) return 1;
+
             ifjEscaped = (char)(ifjVal1 * 16 + ifjVal2);
             break;
         }
@@ -160,8 +159,7 @@ static int ifjProcessEscape(Scanner *ifjScanner, char **ifjBuffer,
     {
         *ifjCapacity *= 2;
         char *ifjNewBuf = (char *)realloc(*ifjBuffer, *ifjCapacity);
-        if (!ifjNewBuf)
-            return 1;
+        if (!ifjNewBuf) return 1;
         *ifjBuffer = ifjNewBuf;
     }
 
@@ -180,8 +178,7 @@ static int ifjReadString(Scanner *ifjScanner, Token *ifjToken)
     size_t ifjCapacity = 32;
     size_t ifjLength = 0;
     char *ifjBuffer = (char *)malloc(ifjCapacity);
-    if (!ifjBuffer)
-        return 1;
+    if (!ifjBuffer) return 1;
 
     int ifjChar;
     while ((ifjChar = fgetc(ifjScanner->source)) != EOF)
@@ -234,7 +231,7 @@ static int ifjReadString(Scanner *ifjScanner, Token *ifjToken)
     }
 
     free(ifjBuffer);
-    return 1; // EOF before closing quote
+    return 1;  // EOF before closing quote
 }
 
 /**
@@ -248,8 +245,7 @@ static int ifjReadMultilineString(Scanner *ifjScanner, Token *ifjToken)
     size_t ifjCapacity = 64;
     size_t ifjLength = 0;
     char *ifjBuffer = (char *)malloc(ifjCapacity);
-    if (!ifjBuffer)
-        return 1;
+    if (!ifjBuffer) return 1;
 
     bool ifjFirstLine = true;
     int ifjChar;
@@ -321,7 +317,7 @@ static int ifjReadMultilineString(Scanner *ifjScanner, Token *ifjToken)
                 if (ifjFirstLine)
                 {
                     ifjFirstLine = false;
-                    continue; // Skip first newline
+                    continue;  // Skip first newline
                 }
             }
 
@@ -341,7 +337,7 @@ static int ifjReadMultilineString(Scanner *ifjScanner, Token *ifjToken)
     }
 
     free(ifjBuffer);
-    return 1; // EOF before closing """
+    return 1;  // EOF before closing """
 }
 
 // =================== NUMBER PROCESSING ===================
@@ -358,8 +354,7 @@ static int ifjReadNumber(Scanner *ifjScanner, Token *ifjToken, int ifjFirstChar)
     size_t ifjCapacity = 32;
     size_t ifjLength = 0;
     char *ifjBuffer = (char *)malloc(ifjCapacity);
-    if (!ifjBuffer)
-        return 1;
+    if (!ifjBuffer) return 1;
 
     ifjBuffer[ifjLength++] = (char)ifjFirstChar;
     bool ifjIsFloat = false;
@@ -411,7 +406,7 @@ static int ifjReadNumber(Scanner *ifjScanner, Token *ifjToken, int ifjFirstChar)
             if (ifjIsFloat)
             {
                 free(ifjBuffer);
-                return 1; // Multiple dots
+                return 1;  // Multiple dots
             }
             ifjIsFloat = true;
         }
@@ -472,6 +467,20 @@ static int ifjReadNumber(Scanner *ifjScanner, Token *ifjToken, int ifjFirstChar)
             ifjBuffer = ifjNewBuf;
         }
         ifjBuffer[ifjLength++] = (char)ifjChar;
+    }
+
+    // Check for hex numbers without numbers (0x...)
+    if (ifjIsHex && ifjLength <= 2)
+    {
+        free(ifjBuffer);
+        return 1;
+    }
+
+    // Check for leading zeros
+    if (!ifjIsHex && !ifjIsFloat && ifjLength > 1 && ifjBuffer[0] == '0')
+    {
+        free(ifjBuffer);
+        return 1;
     }
 
     ifjBuffer[ifjLength] = '\0';
@@ -566,7 +575,7 @@ static int ifjSkipBlockComment(Scanner *ifjScanner)
 
 int getNextToken(Scanner *ifjScanner, Token *ifjToken)
 {
-    ifjToken->value = NULL;
+    memset(ifjToken, 0, sizeof(Token));
     ifjToken->line = ifjScanner->line;
 
     int ifjChar;
@@ -631,15 +640,33 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
     // Process tokens
     switch (ifjChar)
     {
-        case '(': ifjToken->type = LPAR; return 0;
-        case ')': ifjToken->type = RPAR; return 0;
-        case '{': ifjToken->type = LCURLY; return 0;
-        case '}': ifjToken->type = RCURLY; return 0;
-        case ',': ifjToken->type = COMMA; return 0;
-        case '.': ifjToken->type = DOT; return 0;
-        case '+': ifjToken->type = PLUS; return 0;
-        case '-': ifjToken->type = MINUS; return 0;
-        case '*': ifjToken->type = MULTIPLY; return 0;
+        case '(':
+            ifjToken->type = LPAR;
+            return 0;
+        case ')':
+            ifjToken->type = RPAR;
+            return 0;
+        case '{':
+            ifjToken->type = LCURLY;
+            return 0;
+        case '}':
+            ifjToken->type = RCURLY;
+            return 0;
+        case ',':
+            ifjToken->type = COMMA;
+            return 0;
+        case '.':
+            ifjToken->type = DOT;
+            return 0;
+        case '+':
+            ifjToken->type = PLUS;
+            return 0;
+        case '-':
+            ifjToken->type = MINUS;
+            return 0;
+        case '*':
+            ifjToken->type = MULTIPLY;
+            return 0;
 
         case '=':
         {
@@ -719,8 +746,7 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
                     // Empty string
                     ifjToken->type = STRING_LITERAL;
                     ifjToken->value = ifjAllocTokenValue();
-                    if (!ifjToken->value)
-                        return 1;
+                    if (!ifjToken->value) return 1;
                     ifjToken->value->stringVal = strdup("");
                     return 0;
                 }
@@ -740,8 +766,7 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
                 size_t ifjCapacity = 32;
                 size_t ifjLength = 0;
                 char *ifjBuffer = (char *)malloc(ifjCapacity);
-                if (!ifjBuffer)
-                    return 1;
+                if (!ifjBuffer) return 1;
 
                 ifjBuffer[ifjLength++] = (char)ifjChar;
 
@@ -773,8 +798,7 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
                 }
 
                 // Read rest of identifier
-                while ((ifjChar = fgetc(ifjScanner->source)) != EOF && 
-                       ifjIsIdentifierPart(ifjChar))
+                while ((ifjChar = fgetc(ifjScanner->source)) != EOF && ifjIsIdentifierPart(ifjChar))
                 {
                     if (ifjLength >= ifjCapacity - 1)
                     {
@@ -835,24 +859,40 @@ int readPrologue(Scanner *ifjScanner)
     Token ifjToken;
 
     // 1. import
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IMPORT)
-        return 1;
+    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IMPORT) return 1;
+    if (ifjToken.value)
+    {
+        free(ifjToken.value->stringVal);
+        free(ifjToken.value);
+    }
 
     // 2. "ifj25"
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != STRING_LITERAL)
-        return 1;
+    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != STRING_LITERAL) return 1;
     if (strcmp(ifjToken.value->stringVal, "ifj25") != 0)
+    {
+        free(ifjToken.value->stringVal);
+        free(ifjToken.value);
         return 1;
+    }
+    free(ifjToken.value->stringVal);
+    free(ifjToken.value);
 
     // 3. for
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_FOR)
-        return 1;
+    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_FOR) return 1;
+    if (ifjToken.value)
+    {
+        free(ifjToken.value->stringVal);
+        free(ifjToken.value);
+    }
 
     // 4. Ifj
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IFJ)
-        return 1;
+    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IFJ) return 1;
+    if (ifjToken.value)
+    {
+        free(ifjToken.value->stringVal);
+        free(ifjToken.value);
+    }
 
-    // success
     ifjScanner->prologueRead = true;
     return 0;
 }
