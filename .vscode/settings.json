@@ -66,5 +66,6 @@
   },
   "files.associations": {
     "stdbool.h": "c"
-  }
+  },
+  "makefile.makefilePath": ""
 }

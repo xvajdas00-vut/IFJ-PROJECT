@@ -1,8 +1,13 @@
 import "ifj25" for Ifj
 class Program {
+    var xx
+    xx = """
+    asdawdasd
+    asdawdasdawdas
+    awdadasda"""
     // funkce bez parametru
     static getAnswer() {
-        return 42  // prikaz navratu z funkce
+        return xx  // prikaz navratu z funkce
     }
 
     // pretizena verze funkce vyse s jednim parametrem
@@ -20,7 +25,6 @@ class Program {
             return null
         }
     }
-
     // staticky getter -> vraci hodnotu
     static unicorn {
         // __a je globalni promenna. Pokud neni zatim definovana, implicitne je hodnota null.

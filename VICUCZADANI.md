@@ -127,11 +127,8 @@ typedef struct AstDataBlock
     <var_dec>       :: KW_VAR <id> EOL
     <var_assign>    :: <id> KW_ASSIGN <exp> EOL
 
-    <ifj>           :: KW_IFJ DOT <ifj_tail>
-    
-    <ifj_tail>      :: <id> LPAR <exp> RPAR
-    <ifj_tail>      :: EOL <id> LPAR <exp> RPAR
-
+    <ifj>           :: KW_IFJ DOT <fun_call>
+                     | KW_IFJ EOL DOT <funcall>
 
     <return>        :: KW_RETURN <exp> | KW_RETURN
 

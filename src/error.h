@@ -1,18 +1,19 @@
 /**
  * @file error.h
- * @author Filip Knapo (xknapof00)
- * @brief Error Handling, exiting program and printing error messages
+ * @author Filip Knapo
+ * @brief Error handling and token-aware syntax errors
  * @version 0.1
- * @date 2025-11-01
- *
- * @copyright Copyright (c) 2025
+ * @date 2025-11-05
  *
  */
+
 #ifndef ERROR_H
 #define ERROR_H
 
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "scanner.h"  // for Token and TokenType
 
 typedef enum
 {
@@ -28,13 +29,13 @@ typedef enum
     RUN_TYPE_COMPAT = 26
 } ErrorCode;
 
-/**
- * @brief Error Handling function writes message to stout and end programm with ErrorCode
- *
- * @param code
- * @param msg
- */
+// Token type to string
+const char *tokenTypeToStr(TokenType type);
 
-void errorExit(ErrorCode code, const char *msg);
+// Exit with error code and optional token info
+void errorExit(ErrorCode code, const char *msg, long line, Token *token);
+
+// Print syntax error like "expected xxx but got yyy"
+void syntaxError(Token *got, TokenType expected);
 
 #endif
