@@ -72,6 +72,40 @@ static int ifjHexToInt(int ifjHexChar)
     return -1;
 }
 
+// ==================== SCANNER INIT/DISPOSE ====================
+
+void initScanner(Scanner *ifjScanner, FILE *ifjSource)
+{
+    ifjScanner->source = ifjSource;
+    ifjScanner->line = 1;
+    ifjScanner->prologueRead = false;
+    ifjScanner->isLookingAhead = false;
+    ifjScanner->lastWasEOL = false;
+    memset(&ifjScanner->LookAheadToken, 0, sizeof(Token));
+}
+
+void disposeScanner(Scanner *ifjScanner)
+{
+    if (ifjScanner->isLookingAhead)
+    {
+        freeToken(&ifjScanner->LookAheadToken);
+    }
+}
+
+void freeToken(Token *ifjToken)
+{
+    if (ifjToken->value)
+    {
+        if (ifjToken->value->stringVal)
+        {
+            free(ifjToken->value->stringVal);
+        }
+        free(ifjToken->value);
+        ifjToken->value = NULL;
+    }
+}
+
+
 // ==================== KEYWORD IDENTIFICATION ====================
 
 TokenType identifyKeyword(const char *ifjStr)
@@ -88,6 +122,7 @@ TokenType identifyKeyword(const char *ifjStr)
                        {"import", KW_IMPORT},  {"for", KW_FOR},
                        {"Num", KW_TYPE_NUM},   {"String", KW_TYPE_STRING},
                        {"Null", KW_TYPE_NULL}, {"Bool", KW_TYPE_BOOL},
+                       {"true", KW_VAL_TRUE},  {"false", KW_VAL_FALSE},
                        {NULL, IDENTIFIER}};
 
     for (int ifjIdx = 0; ifjKeywords[ifjIdx].ifjKeyword != NULL; ifjIdx++)
@@ -571,9 +606,9 @@ static int ifjSkipBlockComment(Scanner *ifjScanner)
     return (ifjDepth == 0) ? 0 : 1;
 }
 
-// ==================== MAIN TOKEN GETTER ===================
+// ==================== MAIN INTERNAL TOKEN GETTER ===================
 
-int getNextToken(Scanner *ifjScanner, Token *ifjToken)
+int getRawToken(Scanner *ifjScanner, Token *ifjToken)
 {
     memset(ifjToken, 0, sizeof(Token));
     ifjToken->line = ifjScanner->line;
@@ -667,6 +702,11 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
         case '*':
             ifjToken->type = MULTIPLY;
             return 0;
+        case '?':
+            ifjToken->type = TERNARY_QUESTION;
+            return 0;
+        case ':':
+            ifjToken->type = TERNARY_COLON;
 
         case '=':
         {
@@ -719,6 +759,37 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
             if (ifjNext == '=')
             {
                 ifjToken->type = IS_NOT_EQUAL;
+                return 0;
+            }
+            else
+            {
+                ungetc(ifjNext, ifjScanner->source);
+                ifjToken->type = LOGICAL_NOT;
+                return 0;
+            }
+        }
+
+        case '&':
+        {
+            int ifjNext = fgetc(ifjScanner->source);
+            if (ifjNext == '&')
+            {
+                ifjToken->type = LOGICAL_AND;
+                return 0;
+            }
+            else
+            {
+                ifjToken->type = TOKEN_ERROR;
+                return 1;
+            }
+        }
+
+        case '|':
+        {
+            int ifjNext = fgetc(ifjScanner->source);
+            if (ifjNext == '|')
+            {
+                ifjToken->type = LOGICAL_OR;
                 return 0;
             }
             else
@@ -849,6 +920,70 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
     }
 }
 
+// ==================== PUBLIC TOKEN GETTER ===================
+
+int getNextToken(Scanner *ifjScanner, Token *ifjToken)
+{
+    if (ifjScanner->isLookingAhead)
+    {
+        *ifjToken = ifjScanner->LookAheadToken;
+        ifjScanner->isLookingAhead = false;
+        memset(&ifjScanner->LookAheadToken, 0, sizeof(Token));
+
+        if (ifjToken->type == EOL)
+        {
+            ifjScanner->lastWasEOL = true;
+        }
+        else
+        {
+            ifjScanner->lastWasEOL = false;
+        }
+        return 0;
+    }
+
+    int ifjResult = ifjGetRawToken(ifjScanner, ifjToken);
+    if (ifjResult != 0)
+    {
+        return ifjResult;
+    }
+
+    // Filter multiple consecutive EOLs
+    if (ifjToken->type == EOL)
+    {
+        if (ifjScanner->lastWasEOL)
+        {
+            // Skip this EOL and get next token
+            return getNextToken(ifjScanner, ifjToken);
+        }
+        ifjScanner->lastWasEOL = true;
+    }
+    else
+    {
+        ifjScanner->lastWasEOL = false;
+    }
+
+    return 0;
+}
+
+int lookAhead(Scanner *ifjScanner, Token *ifjToken)
+{
+    if (ifjScanner->isLookingAhead)
+    {
+        *ifjToken = ifjScanner->LookAheadToken;
+        return 0;
+    }
+
+    int ifjResult = getNextToken(ifjScanner, &ifjScanner->LookAheadToken);
+    if (ifjResult != 0)
+    {
+        return ifjResult;
+    }
+
+    ifjScanner->isLookingAhead = true;
+    *ifjToken = ifjScanner->LookAheadToken;
+    return 0;
+}
+
 /**
  * @brief Reads and validates the mandatory prologue: import "ifj25" for Ifj
  * @param ifjScanner Scanner state
@@ -859,39 +994,70 @@ int readPrologue(Scanner *ifjScanner)
     Token ifjToken;
 
     // 1. import
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IMPORT) return 1;
-    if (ifjToken.value)
+    if (getNextToken(ifjScanner, &ifjToken) != 0)
     {
-        free(ifjToken.value->stringVal);
-        free(ifjToken.value);
-    }
-
-    // 2. "ifj25"
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != STRING_LITERAL) return 1;
-    if (strcmp(ifjToken.value->stringVal, "ifj25") != 0)
-    {
-        free(ifjToken.value->stringVal);
-        free(ifjToken.value);
         return 1;
     }
-    free(ifjToken.value->stringVal);
-    free(ifjToken.value);
+    if (ifjToken.type != KW_IMPORT)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    freeToken(&ifjToken);
+
+    // 2. "ifj25"
+    if (getNextToken(ifjScanner, &ifjToken) != 0)
+    {
+        return 1;
+    }
+    if (ifjToken.type != STRING_LITERAL)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    if (!ifjToken.value || !ifjToken.value->stringVal ||
+        strcmp(ifjToken.value->stringVal, "ifj25") != 0)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    freeToken(&ifjToken);
 
     // 3. for
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_FOR) return 1;
-    if (ifjToken.value)
+    if (getNextToken(ifjScanner, &ifjToken) != 0)
     {
-        free(ifjToken.value->stringVal);
-        free(ifjToken.value);
+        return 1;
     }
+    if (ifjToken.type != KW_FOR)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    freeToken(&ifjToken);
 
     // 4. Ifj
-    if (getNextToken(ifjScanner, &ifjToken) != 0 || ifjToken.type != KW_IFJ) return 1;
-    if (ifjToken.value)
+    if (getNextToken(ifjScanner, &ifjToken) != 0)
     {
-        free(ifjToken.value->stringVal);
-        free(ifjToken.value);
+        return 1;
     }
+    if (ifjToken.type != KW_IFJ)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    freeToken(&ifjToken);
+
+    // 5. EOL or EOF (prologue must end with newline)
+    if (getNextToken(ifjScanner, &ifjToken) != 0)
+    {
+        return 1;
+    }
+    if (ifjToken.type != EOL && ifjToken.type != EOF_TOKEN)
+    {
+        freeToken(&ifjToken);
+        return 1;
+    }
+    freeToken(&ifjToken);
 
     ifjScanner->prologueRead = true;
     return 0;

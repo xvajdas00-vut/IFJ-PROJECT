@@ -119,7 +119,6 @@ void ifjInitScanner(Scanner* ifjScanner, FILE* ifjFile)
     ifjScanner->source = ifjFile;
     ifjScanner->line = 1;
     ifjScanner->prologueRead = false;
-    ifjScanner->firstRead = false;
 }
 
 /**
