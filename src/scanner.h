@@ -9,7 +9,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <string.h>
+
 typedef enum
 {
     // --- KEYWORDS ---
@@ -29,6 +29,8 @@ typedef enum
     KW_TYPE_STRING,
     KW_TYPE_NULL,
     KW_TYPE_BOOL,
+    KW_VAL_TRUE,
+    KW_VAL_FALSE,
 
     // --- SYMBOLS ---
     LPAR,
@@ -40,6 +42,8 @@ typedef enum
     DOT,
     EOL,
     EOF_TOKEN,
+    TERNARY_QUESTION,
+    TERNARY_COLON,
 
     // --- OPERATORS ---
     PLUS,
@@ -52,6 +56,9 @@ typedef enum
     IS_BIGGER_OR_EQUAL,
     IS_EQUAL,
     IS_NOT_EQUAL,
+    LOGICAL_AND,
+    LOGICAL_OR,
+    LOGICAL_NOT,
 
     // --- LITERALS / IDENTIFIERS ---
     IDENTIFIER,
@@ -66,7 +73,7 @@ typedef enum
 
 } TokenType;
 
-typedef union
+typedef struct
 {
     char *stringVal;
     long long intVal;
@@ -85,7 +92,9 @@ typedef struct
     FILE *source;       // Input stream
     int line;           // Current line number (tracked during scanning)
     bool prologueRead;  // Flag if prologue was read
-    bool firstRead;     // Flag for first character check
+    Token LookAheadToken;
+    bool isLookingAhead;
+    bool lastWasEOL;
 } Scanner;
 
 /**
@@ -109,5 +118,10 @@ TokenType identifyKeyword(const char *str);
  * @return 0 if valid, 1 otherwise
  */
 int readPrologue(Scanner *scanner);
+
+void initScanner(Scanner *scanner, FILE *source);
+void disposeScanner(Scanner *scanner);
+int lookAhead(Scanner *scanner, Token *token);
+void freeToken(Token *token);
 
 #endif  // SCANNER_H
