@@ -631,6 +631,7 @@ int getRawToken(Scanner *ifjScanner, Token *ifjToken)
         {
             continue;
         }
+        if (ifjChar == '\r') continue;
 
         // Handle newline
         if (ifjChar == '\n')

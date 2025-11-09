@@ -79,33 +79,67 @@
     deleteToken()
     {
     }
+
+## Parser
+
+typedef struct ListItem
+typedef struct SLList
+
+typedef enum AstNodeType
+typedef struct AstNodeStruct
+
+typedef struct AstDataExpression
+typedef struct AstDataIf
+typedef struct AstDataBlock
+
+() {} BRACK
+### Gramatika WIP
+
+
+    <program>       :: <class_dec> EOF
+    <class_dec>     :: KW_CLASS IDENTIFIER  <block>
+
+    <st_list>       :: { <statement> } // 0 nebo vicekrat
+
+    <statement>     :: <ifj>
+    <statement>     :: <block>
+    <statement>     :: <return>
+    <statement>     :: <fun_dec>
+    <statement>     :: <if_stmt>
+    <statement>     :: <var_dec>
+    <statement>     :: <var_assign>
+    <statement>     :: <fun_call>
+
+    <fun_dec>       :: KW_STATIC IDENTIFIER fun_dec_tail
+    <fun_call>      :: IDENTIFIER LPAR <exp> {, <exp>} RPAR EOL
+    <fun_dec_tail>  :: LPAR <params> RPAR <block>
+    <fun_dec_tail>  :: KW_ASSIGN LPAR <params> RPAR <block>
+    <fun_dec_tail>  :: <block>
+
+    <identifier_stmt> :: IDENTIFIER <fun_call_tail>
+    <id_stmt_tail> :: LPAR <exp> {, exp} RPAR EOL 
+
+    <params>        :: <id> <params_prime> | epsilon
+    <params_prime>  :: , <id> <params_prime> | epsilon
+
+    <block>         :: LCURL EOL <st_list> EOL RCURLY EOL
     
+    <var_dec>       :: KW_VAR <id> EOL
+    <var_assign>    :: <id> KW_ASSIGN <exp> EOL
 
+    <ifj>           :: KW_IFJ DOT <fun_call>
+                     | KW_IFJ EOL DOT <funcall>
+
+    <return>        :: KW_RETURN <exp> | KW_RETURN
+
+    <if_stmt>       :: KW_IF LPAR <exp> RPAR <block> <else_if_stmt>
     
-
-
-
-
-
-
-
-
-
-Token1 = Identification1 + 60
-Token2 = Token1 + Identefication2
-
-T1 = ID1 + 60
-T2 = T1 + ID2
-
-
-
-
-class GameObject {
-    ...
-    ...
-    ...
-}
-
-
-
-go.pos.x
+    <else_if_stmt>  :: KW_ELSE_IF LPAR <exp> RPAR <block> <else_stmt>
+    <else_if_stmt>  :: <else_stmt>
+    
+    <else_stmt>     :: KW_ELSE <block> | epsilon
+    
+    <exp>           :: {precedence_table}
+    
+    <id>            :: IDENTIFIER
+    <id>            :: GLOBAL_IDENTFIER

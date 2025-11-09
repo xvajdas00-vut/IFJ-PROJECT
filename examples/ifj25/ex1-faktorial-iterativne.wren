@@ -1,4 +1,3 @@
-// Program 1: Vypocet faktorialu (iterativne, bez overeni celociselnosti)
 import "ifj25" for Ifj
 class Program {
     // Hlavni telo programu - funkce main
