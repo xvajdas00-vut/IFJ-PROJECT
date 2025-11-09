@@ -175,7 +175,6 @@ int main(int argc, char const* argv[])
     if (argc == 2)
     {
         Scanner* scanner = malloc(sizeof(Scanner));
-        scanner->firstRead = false;
         scanner->line = 1;
         scanner->prologueRead = false;
 
@@ -191,7 +190,6 @@ int main(int argc, char const* argv[])
     {
         int prefix[100] = {0};  // max tree depth 100
         Scanner* scanner = malloc(sizeof(Scanner));
-        scanner->firstRead = false;
         scanner->line = 1;
         scanner->prologueRead = false;
 

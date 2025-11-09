@@ -708,7 +708,7 @@ int getRawToken(Scanner *ifjScanner, Token *ifjToken)
             return 0;
         case ':':
             ifjToken->type = TERNARY_COLON;
-
+            return 0;
         case '=':
         {
             int ifjNext = fgetc(ifjScanner->source);
@@ -819,7 +819,9 @@ int getRawToken(Scanner *ifjScanner, Token *ifjToken)
                     ifjToken->type = STRING_LITERAL;
                     ifjToken->value = ifjAllocTokenValue();
                     if (!ifjToken->value) return 1;
-                    ifjToken->value->stringVal = strdup("");
+                    ifjToken->value->stringVal = (char *) malloc(1);    // Because empty string also needs '\0'
+                    if (!ifjToken->value->stringVal) return 1;
+                    ifjToken->value->stringVal[0] = '\0';
                     return 0;
                 }
             }
@@ -942,7 +944,7 @@ int getNextToken(Scanner *ifjScanner, Token *ifjToken)
         return 0;
     }
 
-    int ifjResult = ifjGetRawToken(ifjScanner, ifjToken);
+    int ifjResult = getRawToken(ifjScanner, ifjToken);
     if (ifjResult != 0)
     {
         return ifjResult;
