@@ -194,7 +194,6 @@ int main(int argc, char const* argv[])
         if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
 
         initScanner(scanner, source);
-        // readPrologue(scanner);
         Parser* parser = parserInit(scanner);
 
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)
@@ -203,7 +202,6 @@ int main(int argc, char const* argv[])
             if (!token)
                 errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
                           NULL);
-
             while (token->type != EOF_TOKEN)
             {
                 getNextToken(scanner, token);
@@ -216,11 +214,12 @@ int main(int argc, char const* argv[])
             if (!token)
                 errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
                           NULL);
-            getNextToken(scanner, token);
-            getNextToken(scanner, token);
-            getNextToken(scanner, token);
-            getNextToken(scanner, token);
 
+            readPrologue(scanner);
+            if (!scanner->prologueRead)
+                errorExit(SYNTAX_ERROR,
+                          "Invalid syntax, expected 'import \"ifj25\" from Ifj' at first line. ", 0,
+                          NULL);
             parseProgram(parser);
             printASTTree(parser->root, 0, 1, prefix);
         }
