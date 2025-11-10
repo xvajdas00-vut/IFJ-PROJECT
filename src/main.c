@@ -174,40 +174,36 @@ int main(int argc, char const* argv[])
 {
     if (argc == 2)
     {
-        Scanner* scanner = malloc(sizeof(Scanner));
-        scanner->line = 1;
-        scanner->prologueRead = false;
+        Scanner* scanner = NULL;
+        FILE* source = fopen(argv[argc - 1], "r");
 
-        scanner->source = fopen(argv[argc - 1], "r");
-        if (scanner->source == NULL)
+        if (!source)
         {
             fprintf(stderr, "Error: Cannot open source file '%s'\n", argv[argc - 1]);
             exit(EXIT_FAILURE);
         }
+        initScanner(scanner, source);
         readPrologue(scanner);
     }
     else if (argc == 3)
     {
         int prefix[100] = {0};  // max tree depth 100
         Scanner* scanner = malloc(sizeof(Scanner));
-        scanner->line = 1;
-        scanner->prologueRead = false;
+        FILE* source = fopen(argv[argc - 1], "r");
 
-        scanner->source = fopen(argv[argc - 1], "r");
-        if (scanner->source == NULL)
-        {
-            fprintf(stderr, "Error: Cannot open source file '%s'\n", argv[argc - 1]);
-            exit(EXIT_FAILURE);
-        }
+        if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
+
+        initScanner(scanner, source);
+        // readPrologue(scanner);
         Parser* parser = parserInit(scanner);
+
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)
         {
             Token* token = malloc(sizeof(Token));
             if (!token)
                 errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
                           NULL);
-            // readPrologue(scanner);
-            readPrologue(scanner);
+
             while (token->type != EOF_TOKEN)
             {
                 getNextToken(scanner, token);
@@ -220,10 +216,11 @@ int main(int argc, char const* argv[])
             if (!token)
                 errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
                           NULL);
-            readPrologue(scanner);
-            parserAdvance(parser);
-            parserAdvance(parser);
-            parserAdvance(parser);
+            getNextToken(scanner, token);
+            getNextToken(scanner, token);
+            getNextToken(scanner, token);
+            getNextToken(scanner, token);
+
             parseProgram(parser);
             printASTTree(parser->root, 0, 1, prefix);
         }
