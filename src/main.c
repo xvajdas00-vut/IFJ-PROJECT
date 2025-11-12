@@ -42,6 +42,7 @@ int main(int argc, char const* argv[])
         if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
 
         initScanner(scanner, source);
+        //readPrologue(scanner);
         Parser* parser = parserInit(scanner);
 
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)

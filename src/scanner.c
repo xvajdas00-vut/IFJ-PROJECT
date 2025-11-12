@@ -995,11 +995,16 @@ int readPrologue(Scanner *scanner)
 {
     Token token;
 
-    // 1. import
-    if (getNextToken(scanner, &token) != 0)
+    // Check if there are comments or free space before prologue (so basically EOLs)
+    do
     {
-        return 1;
-    }
+        if (getNextToken(scanner, &token) != 0)
+        {
+            return 1;
+        }
+    } while (token.type == EOL);
+
+    // 1. import
     if (token.type != KW_IMPORT)
     {
         freeToken(&token);
