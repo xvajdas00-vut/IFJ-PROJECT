@@ -1,5 +1,18 @@
 import "ifj25" for Ifj
+
 class Program {
-    var xx
-    xx = a + b >= 15 * 4 || c * d < d/c
+    var __xx
+
+    static fun(x, y) {
+        var a
+        a = x * 30 + y
+        return a
+    }
+
+    static main() {
+        var a
+        a = 1
+        __xx = fun(a, 5)
+        Ifj.write(__xx)
+    }
 }
