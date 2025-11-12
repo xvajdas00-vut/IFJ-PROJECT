@@ -21,16 +21,6 @@
 
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
-//* ----------------------------------------------------- */
-//* ----------------------------------------------------- */
-//* ----------------------------------------------------- */
-
-const char* tokenTypeStr(TokenType type);
-void printTokenValue(Token* token);
-void printToken(Token* token);
-
-//* ----------------------------------------------------- */
-//* ----------------------------------------------------- */
 //* Forward declaration                                   */
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
@@ -80,7 +70,6 @@ typedef enum
     AST_CLASS_DEC,
     AST_VAR_DEC,
     AST_VAR_ASSIGN,
-    AST_EXPRESSION,
     AST_RETURN,
     AST_LITERAL,
     AST_TYPE,
@@ -138,6 +127,7 @@ typedef struct
 {
     Scanner* scanner;
     Token current;
+    Token lookAhead;
     AstNode* root;
 } Parser;
 
@@ -166,6 +156,7 @@ typedef enum
 {
     PREC_ID,      // identifier / literal
     PREC_IS,      // is (typ checking / comparison)
+    PREC_TYPE,    // TYPE token
     PREC_LPAREN,  // (
     PREC_RPAREN,  // )
     PREC_MUL,     // *
@@ -180,6 +171,7 @@ typedef enum
     PREC_NE,      // !=
     PREC_AND,     // &&
     PREC_OR,      // ||
+    PREC_NOT,     // !
     PREC_END,     // special symbol for $ / end of input
     NUM_PRECEDENCE
 } PrecedenceSymbol;
@@ -249,8 +241,8 @@ bool astStackIsEmpty(AstStack* stack);
 bool astStackIsFull(const AstStack* stack);
 AstNode* astStackTop(AstStack* stack);
 AstNode* astStackPop(AstStack* stack);
+AstNode* astStackNextOp(AstStack* stack);
 void astStackPush(AstStack* stack, AstNode* node);
-
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
 //* Parser Gramatic Functions                             */
@@ -275,6 +267,7 @@ AstNode* parseIf(Parser* p);
 AstNode* parseIfElse(Parser* parser);
 AstNode* parseElse(Parser* p);
 AstNode* parseExp(Parser* p);
+AstNode* parseWhile(Parser* p);
 
 /* ----------------------------------------------------- */
 /* Precedence                                            */

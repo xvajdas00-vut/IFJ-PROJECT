@@ -1,10 +1,6 @@
 import "ifj25" for Ifj
 class Program {
     var xx
-    xx = """
-    asdawdasd
-    asdawdasdawdas
-    awdadasda"""
     // funkce bez parametru
     static getAnswer() {
         return xx  // prikaz navratu z funkce
@@ -130,5 +126,9 @@ class Program {
         }
         // Ifj.write(x)  // nelze, zde uz x neexistuje
         Ifj.write("\n")
+    }
+
+    if(215+15){
+    
     }
 }

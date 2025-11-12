@@ -81,14 +81,14 @@ void initScanner(Scanner *scanner, FILE *source)
     scanner->prologueRead = false;
     scanner->isLookingAhead = false;
     scanner->lastWasEOL = false;
-    memset(&scanner->LookAheadToken, 0, sizeof(Token));
+    memset(&scanner->lookAheadToken, 0, sizeof(Token));
 }
 
 void disposeScanner(Scanner *scanner)
 {
     if (scanner->isLookingAhead)
     {
-        freeToken(&scanner->LookAheadToken);
+        freeToken(&scanner->lookAheadToken);
     }
 }
 
@@ -105,7 +105,6 @@ void freeToken(Token *token)
     }
 }
 
-
 // ==================== KEYWORD IDENTIFICATION ====================
 
 TokenType identifyKeyword(const char *string)
@@ -114,22 +113,22 @@ TokenType identifyKeyword(const char *string)
     {
         const char *keyword;
         TokenType type;
-    } Keywords[] =    {{"class", KW_CLASS},    {"if", KW_IF},
-                       {"else", KW_ELSE},      {"is", KW_IS},
-                       {"null", KW_VAL_NULL},  {"return", KW_RETURN},
-                       {"var", KW_VAR},        {"while", KW_WHILE},
-                       {"Ifj", KW_IFJ},        {"static", KW_STATIC},
-                       {"import", KW_IMPORT},  {"for", KW_FOR},
-                       {"Num", KW_TYPE_NUM},   {"String", KW_TYPE_STRING},
-                       {"Null", KW_TYPE_NULL}, {"Bool", KW_TYPE_BOOL},
-                       {"true", KW_VAL_TRUE},  {"false", KW_VAL_FALSE},
-                       {NULL, IDENTIFIER}};
+    } KEYWORDS[] = {{"class", KW_CLASS},    {"if", KW_IF},
+                    {"else", KW_ELSE},      {"is", KW_IS},
+                    {"null", KW_VAL_NULL},  {"return", KW_RETURN},
+                    {"var", KW_VAR},        {"while", KW_WHILE},
+                    {"Ifj", KW_IFJ},        {"static", KW_STATIC},
+                    {"import", KW_IMPORT},  {"for", KW_FOR},
+                    {"Num", KW_TYPE_NUM},   {"String", KW_TYPE_STRING},
+                    {"Null", KW_TYPE_NULL}, {"Bool", KW_TYPE_BOOL},
+                    {"true", KW_VAL_TRUE},  {"false", KW_VAL_FALSE},
+                    {NULL, IDENTIFIER}};
 
-    for (int i = 0; Keywords[i].keyword != NULL; i++)
+    for (int i = 0; KEYWORDS[i].keyword != NULL; i++)
     {
-        if (strcmp(string, Keywords[i].keyword) == 0)
+        if (strcmp(string, KEYWORDS[i].keyword) == 0)
         {
-            return Keywords[i].type;
+            return KEYWORDS[i].type;
         }
     }
     return IDENTIFIER;
@@ -145,8 +144,7 @@ TokenType identifyKeyword(const char *string)
  * @param strLen Current string length
  * @return 0 on success, 1 on error
  */
-static int processEscape(Scanner *scanner, char **buffer, size_t *buffCapacity,
-                            size_t *strLen)
+static int processEscape(Scanner *scanner, char **buffer, size_t *buffCapacity, size_t *strLen)
 {
     int character = fgetc(scanner->source);
     char escaped = 0;
@@ -636,9 +634,9 @@ int getRawToken(Scanner *scanner, Token *token)
         // Handle newline
         if (character == '\n')
         {
-            scanner->line++;
             token->type = EOL;
             token->line = scanner->line;
+            scanner->line++;
             return 0;
         }
 
@@ -819,7 +817,8 @@ int getRawToken(Scanner *scanner, Token *token)
                     token->type = STRING_LITERAL;
                     token->value = allocTokenValue();
                     if (!token->value) return 1;
-                    token->value->stringVal = (char *) malloc(1);    // Because empty string also needs '\0'
+                    token->value->stringVal =
+                        (char *)malloc(1);  // Because empty string also needs '\0'
                     if (!token->value->stringVal) return 1;
                     token->value->stringVal[0] = '\0';
                     return 0;
@@ -834,7 +833,7 @@ int getRawToken(Scanner *scanner, Token *token)
 
         default:
         {
-            // Identifiers and Keywords
+            // Identifiers and KEYWORDS
             if (isIdentifierStart(character))
             {
                 size_t buffCapacity = 32;
@@ -929,9 +928,9 @@ int getNextToken(Scanner *scanner, Token *token)
 {
     if (scanner->isLookingAhead)
     {
-        *token = scanner->LookAheadToken;
+        *token = scanner->lookAheadToken;
         scanner->isLookingAhead = false;
-        memset(&scanner->LookAheadToken, 0, sizeof(Token));
+        memset(&scanner->lookAheadToken, 0, sizeof(Token));
 
         if (token->type == EOL)
         {
@@ -972,18 +971,18 @@ int lookAhead(Scanner *scanner, Token *token)
 {
     if (scanner->isLookingAhead)
     {
-        *token = scanner->LookAheadToken;
+        *token = scanner->lookAheadToken;
         return 0;
     }
 
-    int result = getNextToken(scanner, &scanner->LookAheadToken);
+    int result = getNextToken(scanner, &scanner->lookAheadToken);
     if (result != 0)
     {
         return result;
     }
 
     scanner->isLookingAhead = true;
-    *token = scanner->LookAheadToken;
+    *token = scanner->lookAheadToken;
     return 0;
 }
 
@@ -1018,8 +1017,7 @@ int readPrologue(Scanner *scanner)
         freeToken(&token);
         return 1;
     }
-    if (!token.value || !token.value->stringVal ||
-        strcmp(token.value->stringVal, "ifj25") != 0)
+    if (!token.value || !token.value->stringVal || strcmp(token.value->stringVal, "ifj25") != 0)
     {
         freeToken(&token);
         return 1;

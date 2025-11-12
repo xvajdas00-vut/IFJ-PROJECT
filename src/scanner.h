@@ -92,7 +92,7 @@ typedef struct
     FILE *source;       // Input stream
     int line;           // Current line number (tracked during scanning)
     bool prologueRead;  // Flag if prologue was read
-    Token LookAheadToken;
+    Token lookAheadToken;
     bool isLookingAhead;
     bool lastWasEOL;
 } Scanner;
