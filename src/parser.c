@@ -128,24 +128,8 @@ Parser* parserInit(Scanner* scanner)
  */
 void parserAdvance(Parser* parser)
 {
-    if (parser->current.type != NONE)
-    {
-        printf("Before freeToken: parser->current = %p, stringVal = %p\n", (void*)&parser->current,
-               parser->current.value ? (void*)parser->current.value->stringVal : NULL);
-        freeToken(&parser->current);
-        printf("After freeToken: parser->current = %p, stringVal = %p\n", (void*)&parser->current,
-               parser->current.value ? (void*)parser->current.value->stringVal : NULL);
-    }
-
+    if (parser->current.type != NONE) freeToken(&parser->current);
     getNextToken(parser->scanner, &parser->current);
-
-    printf("After getNextToken: parser->current = %p, stringVal = %p, value = %s\n",
-           (void*)&parser->current,
-           parser->current.value ? (void*)parser->current.value->stringVal : NULL,
-           (parser->current.value && parser->current.value->stringVal)
-               ? parser->current.value->stringVal
-               : "NULL");
-
     printToken(&parser->current);
 }
 
@@ -674,7 +658,7 @@ AstNode* parseFunDec(Parser* parser)
                           parser->current.line, &parser->current);
 
             AstNode* leaf = astCreateNode(AST_IDENTIFIER);
-            tokenDeepCopy(&parser->current, &node->token);
+            tokenDeepCopy(&parser->current, &leaf->token);
             listAppend(paramschildren->childrenList, leaf);
 
             parserAdvance(parser);
@@ -1053,11 +1037,6 @@ AstNode* reducePar(AstStack* stack)
 AstNode* createNodeFromToken(Token* t)
 {
     AstNode* node;
-
-    printf("\nCREATE NODE FROM TOKEN\n");
-    printf("Token pointer: %p, value pointer: %p, stringVal: %p\n", (void*)&t, (void*)t->value,
-           t->value ? (void*)t->value->stringVal : NULL);
-
     switch (t->type)
     {
         case IDENTIFIER:
@@ -1083,11 +1062,6 @@ AstNode* createNodeFromToken(Token* t)
             tokenDeepCopy(t, &node->token);
             break;
     }
-
-    printf("AST node pointer: %p, token pointer: %p, value pointer: %p, stringVal: %p\n",
-           (void*)node, (void*)&node->token, (void*)node->token.value,
-           node->token.value ? (void*)node->token.value->stringVal : NULL);
-
     return node;
 }
 

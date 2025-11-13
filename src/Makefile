@@ -9,7 +9,7 @@
 
 
 CC := gcc
-CFLAGS := -Wall -Wextra -Werror -std=c99 # -fsanitize=address
+CFLAGS := -Wall -Wextra -Werror -std=c99 #-fsanitize=address
 
 # Source files and object files
 SRC := $(wildcard *.c)

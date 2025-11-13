@@ -71,6 +71,7 @@ int main(int argc, char const* argv[])
         }
         free(scanner);
         free(parser);
+        fclose(source);
     }
 
     else
