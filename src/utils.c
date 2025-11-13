@@ -1,0 +1,361 @@
+
+/**
+ * @file parser.h
+ * @author Filip Knapo (xknapof00)
+ * @brief
+ * @version 0.1
+ * @date 2025-10-29
+ *
+ * @copyright Copyright (c) 2025
+ *
+ */
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "error.h"
+#include "parser.h"
+
+const char* tokenTypeStr(TokenType type)
+{
+    switch (type)
+    {
+        // --- KEYWORDS ---
+        case KW_CLASS:
+            return "KW_CLASS";
+        case KW_IF:
+            return "KW_IF";
+        case KW_ELSE:
+            return "KW_ELSE";
+        case KW_IS:
+            return "KW_IS";
+        case KW_VAL_NULL:
+            return "KW_VAL_NULL";
+        case KW_RETURN:
+            return "KW_RETURN";
+        case KW_VAR:
+            return "KW_VAR";
+        case KW_WHILE:
+            return "KW_WHILE";
+        case KW_IFJ:
+            return "KW_IFJ";
+        case KW_STATIC:
+            return "KW_STATIC";
+        case KW_IMPORT:
+            return "KW_IMPORT";
+        case KW_FOR:
+            return "KW_FOR";
+        case KW_TYPE_NUM:
+            return "KW_TYPE_NUM";
+        case KW_TYPE_STRING:
+            return "KW_TYPE_STRING";
+        case KW_TYPE_NULL:
+            return "KW_TYPE_NULL";
+        case KW_TYPE_BOOL:
+            return "KW_TYPE_BOOL";
+
+        // --- SYMBOLS ---
+        case LPAR:
+            return "LPAR";
+        case RPAR:
+            return "RPAR";
+        case LCURLY:
+            return "LCURLY";
+        case RCURLY:
+            return "RCURLY";
+        case COMMA:
+            return "COMMA";
+        case ASSIGN:
+            return "ASSIGN";
+        case DOT:
+            return "DOT";
+        case EOL:
+            return "EOL";
+        case EOF_TOKEN:
+            return "EOF";
+
+        // --- OPERATORS ---
+        case PLUS:
+            return "PLUS";
+        case MINUS:
+            return "MINUS";
+        case MULTIPLY:
+            return "MULTIPLY";
+        case DIVIDE:
+            return "DIVIDE";
+        case IS_SMALLER:
+            return "IS_SMALLER";
+        case IS_BIGGER:
+            return "IS_BIGGER";
+        case IS_SMALLER_OR_EQUAL:
+            return "IS_SMALLER_OR_EQUAL";
+        case IS_BIGGER_OR_EQUAL:
+            return "IS_BIGGER_OR_EQUAL";
+        case IS_EQUAL:
+            return "IS_EQUAL";
+        case IS_NOT_EQUAL:
+            return "IS_NOT_EQUAL";
+
+        // --- LITERALS / IDENTIFIERS ---
+        case IDENTIFIER:
+            return "IDENTIFIER";
+        case GLOBAL_IDENTIFIER:
+            return "GLOBAL_IDENTIFIER";
+        case INT_LITERAL:
+            return "INT_LITERAL";
+        case FLOAT_LITERAL:
+            return "FLOAT_LITERAL";
+        case STRING_LITERAL:
+            return "STRING_LITERAL";
+        case MULTILINE_STRING_LITERAL:
+            return "MULTILINE_STRING_LITERAL";
+
+        case LOGICAL_AND:
+            return "LOGICAL_AND";
+
+        case LOGICAL_OR:
+            return "LOGICAL_OR";
+        case LOGICAL_NOT:
+            return "LOGICAL_NOT";
+
+        // --- ERROR ---
+        case TOKEN_ERROR:
+            return "TOKEN_ERROR";
+
+        default:
+            return "UNKNOWN";
+    }
+}
+
+void printTokenValue(Token* token)
+{
+    if (!token->value)
+    {
+        printf("NULL");
+        return;
+    }
+
+    switch (token->type)
+    {
+        case INT_LITERAL:
+            printf("%lld", token->value->intVal);
+            break;
+        case FLOAT_LITERAL:
+            printf("%f", token->value->floatVal);
+            break;
+        case IDENTIFIER:
+        case GLOBAL_IDENTIFIER:
+        case STRING_LITERAL:
+        case MULTILINE_STRING_LITERAL:
+            printf("%s", token->value->stringVal);
+            break;
+        case KW_VAL_NULL:
+        case KW_TYPE_NULL:
+            printf("null");
+            break;
+        case EOF_TOKEN:
+            printf("EOF");
+            break;
+        default:
+            printf("N/A");  // For keywords, operators, symbols
+            break;
+    }
+}
+
+void printToken(Token* token)
+{
+    printf("Token: ");
+    printTokenValue(token);
+    printf("\tType: %s\tLine: %d\n", tokenTypeStr(token->type), token->line);
+}
+
+/* ----------------------------------------------------- */
+/* This part is only for testing (printing)              */
+/* ----------------------------------------------------- */
+
+/* Optional: human-readable names for AST nodes and tokens */
+const char* astNodeTypeName(AstNodeType type)
+{
+    switch (type)
+    {
+        case AST_CLASS_DEC:
+            return "CLASS_DEC";
+        case AST_VAR_DEC:
+            return "VAR_DEC";
+        case AST_VAR_ASSIGN:
+            return "VAR_ASSIGN";
+        case AST_RETURN:
+            return "RETURN";
+        case AST_LITERAL:
+            return "LITERAL";
+        case AST_IDENTIFIER:
+            return "IDENTIFIER";
+        case AST_FUN_DEC:
+            return "FUN_DEC";
+        case AST_FUN_SET:
+            return "FUN_SET";
+        case AST_FUN_GET:
+            return "FUN_GET";
+        case AST_FUN_CALL:
+            return "FUN_CALL";
+        case AST_IF_STMT:
+            return "IF_STMT";
+        case AST_IF_ELSE_STMT:
+            return "IF_ELSE_STMT";
+        case AST_ELSE_STMT:
+            return "ELSE_STMT";
+        case AST_IFJ:
+            return "IFJ";
+        case AST_BLOCK:
+            return "BLOCK";
+        case AST_PARAMS:
+            return "PARAMS";
+        case AST_OPERATOR:
+            return "OPERATOR";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+const char* tokenTypeName(TokenType type)
+{
+    switch (type)
+    {
+        case INT_LITERAL:
+            return "INT_LITERAL";
+        case FLOAT_LITERAL:
+            return "FLOAT_LITERAL";
+        case STRING_LITERAL:
+            return "STRING_LITERAL";
+        case MULTILINE_STRING_LITERAL:
+            return "MULTILINE_STRING_LITERAL";
+        case IDENTIFIER:
+            return "IDENTIFIER";
+        case GLOBAL_IDENTIFIER:
+            return "GLOBAL_IDENTIFIER";
+        case EOF_TOKEN:
+            return "EOF";
+        case DIVIDE:
+            return "'/'";
+        case MULTIPLY:
+            return "'*'";
+        case PLUS:
+            return "'+'";
+        case MINUS:
+            return "'-'";
+        case IS_SMALLER:
+            return "'<'";
+        case IS_BIGGER:
+            return "'>'";
+        case IS_SMALLER_OR_EQUAL:
+            return "'<='";
+        case IS_BIGGER_OR_EQUAL:
+            return "'>='";
+        case IS_EQUAL:
+            return "'=='";
+        case IS_NOT_EQUAL:
+            return "'!='";
+        case LOGICAL_AND:
+            return "'&&'";
+        case LOGICAL_OR:
+            return "'||'";
+        case LOGICAL_NOT:
+            return "'!'";
+        case ASSIGN:
+            return "'='";
+        default:
+            return "OTHER";
+    }
+}
+void printASTTree(AstNode* node, int level, int isLast, int* prefix)
+{
+    if (!node) return;
+
+    // Print the vertical branch lines
+    for (int i = 0; i < level; i++) printf("%s", prefix[i - 1] ? "│  " : "   ");
+
+    // Print branch connector
+    if (level > 0) printf("%s─ ", isLast ? "└" : "├");
+
+    // Print node info
+    printf("[%s] [%s] [", astNodeTypeName(node->type), tokenTypeName(node->token.type));
+    printTokenValue(&node->token);
+    printf("]\n");
+
+    // Collect children
+    AstNode** children = NULL;
+    int childCount = 0;
+
+    if (node->data)
+    {
+        switch (node->type)
+        {
+            case AST_OPERATOR:
+            case AST_VAR_ASSIGN:
+            case AST_IF_STMT:
+            case AST_FUN_DEC:
+            case AST_RETURN:
+            case AST_FUN_SET:
+            case AST_FUN_GET:
+            case AST_FUN_CALL:
+            case AST_CLASS_DEC:
+            case AST_VAR_DEC:
+            case AST_ELSE_STMT:
+            case AST_IF_ELSE_STMT:
+            case AST_IFJ:
+            {
+                AstBin* bin = (AstBin*)node->data;
+                if (bin->left) childCount++;
+                if (bin->right) childCount++;
+                if (childCount > 0)
+                {
+                    children = malloc(childCount * sizeof(AstNode*));
+                    int idx = 0;
+                    if (bin->left) children[idx++] = bin->left;
+                    if (bin->right) children[idx++] = bin->right;
+                }
+                break;
+            }
+
+            case AST_BLOCK:
+            case AST_PARAMS:
+            {
+                AstN* ndata = (AstN*)node->data;
+                ListItem* item = ndata->stmtList ? ndata->stmtList->firstItem : NULL;
+
+                // Count children
+                ListItem* temp = item;
+                while (temp)
+                {
+                    if (temp->item) childCount++;
+                    temp = temp->next;
+                }
+
+                if (childCount > 0)
+                {
+                    children = malloc(childCount * sizeof(AstNode*));
+                    int idx = 0;
+                    while (item)
+                    {
+                        if (item->item) children[idx++] = item->item;
+                        item = item->next;
+                    }
+                }
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+
+    // Recurse into children
+    for (int i = 0; i < childCount; i++)
+    {
+        prefix[level] = (i < childCount - 1);
+        printASTTree(children[i], level + 1, i == childCount - 1, prefix);
+    }
+
+    if (children) free(children);
+}

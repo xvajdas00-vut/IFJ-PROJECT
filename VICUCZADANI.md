@@ -109,12 +109,14 @@ typedef struct AstDataBlock
     <statement>     :: <var_dec>
     <statement>     :: <var_assign>
     <statement>     :: <fun_call>
+    <statement>     :: <while>
 
     <fun_dec>       :: KW_STATIC IDENTIFIER fun_dec_tail
-    <fun_call>      :: IDENTIFIER LPAR <exp> {, <exp>} RPAR EOL
-    <fun_dec_tail>  :: LPAR <params> RPAR <block>
+    <fun_dec_tail>  :: LPAR <params> RPAR <block> 
     <fun_dec_tail>  :: KW_ASSIGN LPAR <params> RPAR <block>
     <fun_dec_tail>  :: <block>
+
+    <fun_call>      :: IDENTIFIER LPAR <term> {, <term>} RPAR EOL
 
     <identifier_stmt> :: IDENTIFIER <fun_call_tail>
     <id_stmt_tail> :: LPAR <exp> {, exp} RPAR EOL 
@@ -122,7 +124,7 @@ typedef struct AstDataBlock
     <params>        :: <id> <params_prime> | epsilon
     <params_prime>  :: , <id> <params_prime> | epsilon
 
-    <block>         :: LCURL EOL <st_list> EOL RCURLY EOL
+    <block>         :: LCURL EOL <st_list>  RCURLY EOL
     
     <var_dec>       :: KW_VAR <id> EOL
     <var_assign>    :: <id> KW_ASSIGN <exp> EOL
@@ -130,7 +132,7 @@ typedef struct AstDataBlock
     <ifj>           :: KW_IFJ DOT <fun_call>
                      | KW_IFJ EOL DOT <funcall>
 
-    <return>        :: KW_RETURN <exp> | KW_RETURN
+    <return>        :: KW_RETURN <exp> EOL | KW_RETURN EOL
 
     <if_stmt>       :: KW_IF LPAR <exp> RPAR <block> <else_if_stmt>
     
@@ -139,7 +141,16 @@ typedef struct AstDataBlock
     
     <else_stmt>     :: KW_ELSE <block> | epsilon
     
+    <while>         :: KW_WHILE LPAR <exp> RPAR <block>
+
     <exp>           :: {precedence_table}
     
     <id>            :: IDENTIFIER
     <id>            :: GLOBAL_IDENTFIER
+
+    <term>          :: IDENTIFIER
+                        | GLOBAL_IDENTIFIER,
+                        | INT_LITERAL
+                        | FLOAT_LITERAL,
+                        | STRING_LITERAL,
+                        | MULTILINE_STRING_LITERAL,
