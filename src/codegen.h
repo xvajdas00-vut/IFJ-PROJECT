@@ -11,6 +11,14 @@
 
 #include "parser.h"
 
+typedef struct
+{
+    int labelCounter;
+    int tempVarCounter;
+    bool inFunction;
+    const char *currentFunction;
+} CodeGenerator;
+
 /**
  * @brief Start generating output code.
  * @param astRoot Pointer to initialised AST node representing root node of AST.

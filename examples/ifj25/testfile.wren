@@ -2,8 +2,9 @@ import "ifj25" for Ifj
 
 class Program {
     var __xx
+    var a
 
-    static fun(x, y) {
+    static main(x, y) {
         var a
         a = x * 30 + y
         return a
