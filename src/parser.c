@@ -14,9 +14,88 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "error.h"
 #include "utils.h"
+/**
+ * @brief Prints the contents of the AST stack for debugging
+ *
+ * @param stack Pointer to AstStack
+ */
+void astStackPrint(AstStack* stack)
+{
+    if (!stack || stack->topIndex < 0)
+    {
+        printf("[STACK] Empty\n");
+        return;
+    }
+
+    printf("\n[STACK CONTENTS] (top = %d)\n", stack->topIndex);
+    printf("-----------------------------\n");
+
+    for (int i = stack->topIndex; i >= 0; i--)
+    {
+        AstNode* node = stack->array[i];
+        printf("[%2d] ", i);
+
+        if (node)
+        {
+            printToken(&node->token);
+        }
+        else
+        {
+            printf("(null node)");
+        }
+
+        printf("\n");
+    }
+
+    printf("-----------------------------\n\n");
+}
+
+void tokenDeepCopy(Token* src, Token* dst)
+{
+    printf("DEEP COPY");
+    if (!src || !dst) return;
+    printf("DEEP COPY");
+
+    dst->type = src->type;
+    dst->line = src->line;
+    printf("DEEP COPY");
+
+    // Alokujeme novou TokenValue pro dst
+    if (src->value)
+    {
+        printf("DEEP COPY");
+
+        dst->value = malloc(sizeof(TokenValue));
+        if (!dst->value) return;
+
+        dst->value->intVal = src->value->intVal;
+        dst->value->floatVal = src->value->floatVal;
+
+        if (src->value->stringVal)
+        {
+            dst->value->stringVal = malloc(strlen(src->value->stringVal) + 1);
+            if (!dst->value->stringVal)
+            {
+                free(dst->value);
+                dst->value = NULL;
+                return;
+            }
+            strcpy(dst->value->stringVal, src->value->stringVal);
+        }
+        else
+        {
+            dst->value->stringVal = NULL;
+        }
+    }
+    else
+    {
+        dst->value = NULL;
+    }
+}
 
 /* -------------------------------------------------------------- */
 /* Parser functions                                               */
@@ -35,6 +114,9 @@ Parser* parserInit(Scanner* scanner)
     if (!parser) errorExit(INTERNAL_ERROR, "Unable to allocate space for Parser", 0, NULL);
 
     parser->scanner = scanner;
+    parser->lookAhead.type = NONE;
+    parser->current.type = NONE;
+
     parser->root = NULL;
     return parser;
 }
@@ -46,17 +128,32 @@ Parser* parserInit(Scanner* scanner)
  */
 void parserAdvance(Parser* parser)
 {
+    if (parser->current.type != NONE)
+    {
+        printf("Before freeToken: parser->current = %p, stringVal = %p\n", (void*)&parser->current,
+               parser->current.value ? (void*)parser->current.value->stringVal : NULL);
+        freeToken(&parser->current);
+        printf("After freeToken: parser->current = %p, stringVal = %p\n", (void*)&parser->current,
+               parser->current.value ? (void*)parser->current.value->stringVal : NULL);
+    }
+
     getNextToken(parser->scanner, &parser->current);
+
+    printf("After getNextToken: parser->current = %p, stringVal = %p, value = %s\n",
+           (void*)&parser->current,
+           parser->current.value ? (void*)parser->current.value->stringVal : NULL,
+           (parser->current.value && parser->current.value->stringVal)
+               ? parser->current.value->stringVal
+               : "NULL");
+
+    printToken(&parser->current);
 }
 
-/**
- * @brief  Function getting lookAhead token and setting it to parser Lookahead
- *
- * @param parser - pointer to parser struct
- */
 void parserLookAhead(Parser* parser)
 {
     lookAhead(parser->scanner, &parser->lookAhead);
+    printf("\nPARSER LOOK AHEAD ---> ");
+    printToken(&parser->lookAhead);
 }
 
 /**
@@ -131,22 +228,51 @@ AstNode* astInit(void)
 
 void astDispose(AstNode* tree)
 {
-    if (tree->type < 7)
+    switch (tree->type)
     {
-        AstBin* data = tree->data;
-        if (!data) return;
+        case AST_CLASS_DEC:
+        case AST_VAR_DEC:
+        case AST_VAR_ASSIGN:
+        case AST_RETURN:
+        case AST_EXPRESSION:
+        case AST_FUN_DEC:
+        case AST_FUN_SET:
+        case AST_FUN_GET:
+        case AST_FUN_CALL:
+        case AST_IF_STMT:
+        case AST_IF_ELSE_STMT:
+        case AST_ELSE_STMT:
+        case AST_IFJ:
+        case AST_OPERATOR:
+        {
+            AstBin* children = tree->children;
+            if (!children) break;
 
-        astDispose(data->left);
-        astDispose(data->right);
-        free(data);
+            if (children->left) astDispose(children->left);
+            if (children->right) astDispose(children->right);
+
+            free(children);
+            break;
+        }
+
+        case AST_BLOCK:
+        case AST_PARAMS:
+        {
+            AstN* children = tree->children;
+            if (!children) break;
+            listDispose(children->childrenList);
+            free(children);
+            break;
+        }
+
+        case AST_IDENTIFIER:
+        case AST_LITERAL:
+            break;
+
+        default:
+            errorExit(INTERNAL_ERROR, "Uknown type of AST node", 0, NULL);
     }
-    else
-    {
-        AstN* data = tree->data;
-        if (!data) return;
-        listDispose(data->stmtList);
-        free(data);
-    }
+    freeToken(&tree->token);
     free(tree);
 }
 
@@ -154,13 +280,15 @@ AstNode* astCreateNode(AstNodeType type)
 {
     AstNode* node = malloc(sizeof(AstNode));
     if (!node) errorExit(INTERNAL_ERROR, "Unable to allocate space for Node", 0, NULL);
-
+    node->token.type = NONE;
+    node->token.value = NULL;
     node->type = type;
     switch (type)
     {
         case AST_CLASS_DEC:
         case AST_VAR_DEC:
         case AST_VAR_ASSIGN:
+        case AST_EXPRESSION:
         case AST_RETURN:
         case AST_FUN_DEC:
         case AST_FUN_SET:
@@ -172,11 +300,11 @@ AstNode* astCreateNode(AstNodeType type)
         case AST_IFJ:
         case AST_OPERATOR:
         {
-            AstBin* data = malloc(sizeof(AstBin));
-            if (!data) errorExit(INTERNAL_ERROR, "Unable to allocate space for Node", 0, NULL);
-            node->data = data;
-            data->left = NULL;
-            data->right = NULL;
+            AstBin* children = malloc(sizeof(AstBin));
+            if (!children) errorExit(INTERNAL_ERROR, "Unable to allocate space for Node", 0, NULL);
+            node->children = children;
+            children->left = NULL;
+            children->right = NULL;
             break;
         }
 
@@ -184,16 +312,16 @@ AstNode* astCreateNode(AstNodeType type)
         case AST_PARAMS:
         {
             SLList* list = listInit();
-            AstN* data = malloc(sizeof(AstN));
-            if (!data) errorExit(INTERNAL_ERROR, "Unable to allocate space for Node", 0, NULL);
-            node->data = data;
-            data->stmtList = list;
+            AstN* children = malloc(sizeof(AstN));
+            if (!children) errorExit(INTERNAL_ERROR, "Unable to allocate space for Node", 0, NULL);
+            node->children = children;
+            children->childrenList = list;
             break;
         }
 
         case AST_IDENTIFIER:
         case AST_LITERAL:
-            node->data = NULL;
+            node->children = NULL;
             break;
 
         default:
@@ -256,7 +384,7 @@ bool astStackIsFull(const AstStack* stack)
 }
 
 /**
- * Vrací znak z vrcholu zásobníku prostřednictvím parametru dataPtr.
+ * Vrací znak z vrcholu zásobníku prostřednictvím parametru childrenPtr.
  * Tato operace ale prvek z vrcholu zásobníku neodstraňuje.
  * Volání operace Top při prázdném zásobníku je nekorektní a ošetřete ho voláním
  * procedury Stack_Error(SERR_TOP).
@@ -265,7 +393,7 @@ bool astStackIsFull(const AstStack* stack)
  * Stack_IsEmpty.
  *
  * @param stack Ukazatel na inicializovanou strukturu zásobníku
- * @param dataPtr Ukazatel na cílovou proměnnou
+ * @param childrenPtr Ukazatel na cílovou proměnnou
  */
 AstNode* astStackTop(AstStack* stack)
 {
@@ -301,7 +429,7 @@ AstNode* astStackPop(AstStack* stack)
  * funkci Stack_IsFull.
  *
  * @param stack Ukazatel na inicializovanou strukturu zásobníku
- * @param data Znak k vložení
+ * @param children Znak k vložení
  */
 
 void astStackPush(AstStack* stack, AstNode* node)
@@ -317,7 +445,7 @@ AstNode* astStackNextOp(AstStack* stack)
     if (stack->topIndex < 0) return NULL;
 
     // Start from the top and go down until you find an operator
-    for (int i = stack->topIndex; i > 0; i--)
+    for (int i = stack->topIndex; i >= 0; i--)  // <= změna z i > 0 na i >= 0
     {
         AstNode* node = stack->array[i];
         if (node->type == AST_OPERATOR) return node;
@@ -334,6 +462,7 @@ AstNode* astStackNextOp(AstStack* stack)
  */
 void astStackDispose(AstStack* stack)
 {
+    free(stack->array);
     stack->array = NULL;
     stack->topIndex = -1;
 }
@@ -357,49 +486,42 @@ void parseProgram(Parser* parser)
 AstNode* parseClassDec(Parser* parser)
 {
     printf("\n PARSE CLASS DEC\n");
-
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, KW_CLASS))
         errorExit(SYNTAX_ERROR, "Invalid syntax expected 'class'", parser->current.line,
                   &parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, IDENTIFIER))
         errorExit(SYNTAX_ERROR, "Invalid syntax expected identifier", parser->current.line,
                   &parser->current);
 
     AstNode* node = astCreateNode(AST_CLASS_DEC);
-    AstBin* data = node->data;
-    node->token = parser->current;
-    data->right = parseBlock(parser);
+    tokenDeepCopy(&parser->current, &node->token);
+    AstBin* children = node->children;
+    children->right = parseBlock(parser);
     return node;
 }
 
 AstNode* parseBlock(Parser* parser)
 {
     printf("\n PARSE BLOCK\n");
-
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, LCURLY))
         errorExit(SYNTAX_ERROR, "Invalid syntax expected '{'", parser->current.line,
                   &parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, EOL))
         errorExit(SYNTAX_ERROR, "Invalid Syntax expected new line", parser->current.line,
                   &parser->current);
 
     AstNode* node = astCreateNode(AST_BLOCK);
-    AstN* data = node->data;
-    parseStList(parser, data->stmtList);
+    AstN* children = node->children;
+    parseStList(parser, children->childrenList);
 
     printf("\n PARSE BLOCK END PART\n");
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, RCURLY))
         errorExit(SYNTAX_ERROR, "Invalid Syntax expected '}' after new line", parser->current.line,
                   &parser->current);
@@ -408,7 +530,6 @@ AstNode* parseBlock(Parser* parser)
     if (parser->lookAhead.type != KW_ELSE)
     {
         parserAdvance(parser);
-        printToken(&parser->current);
         if (!parserValidate(parser, EOL))
             errorExit(SYNTAX_ERROR, "Invalid Syntax expected new line after '}'",
                       parser->current.line, &parser->current);
@@ -423,11 +544,8 @@ void parseStList(Parser* parser, SLList* list)
     AstNode* node;
 
     parserLookAhead(parser);
-    printf("\n---- LOOK AHEAD -> ");
-    printToken(&parser->lookAhead);
     while (parser->lookAhead.type != RCURLY && parser->lookAhead.type != EOF_TOKEN)
     {
-        printToken(&parser->lookAhead);
         switch (parser->lookAhead.type)
         {
             case KW_IFJ:
@@ -458,7 +576,6 @@ void parseStList(Parser* parser, SLList* list)
                 node = parseIf(parser);
                 listAppend(list, node);
                 parserLookAhead(parser);
-                printToken(&parser->lookAhead);
                 while (parser->lookAhead.type == KW_ELSE)
                 {
                     parserAdvance(parser);
@@ -468,14 +585,12 @@ void parseStList(Parser* parser, SLList* list)
                         node = parseIfElse(parser);
                         listAppend(list, node);
                         parserLookAhead(parser);
-                        printToken(&parser->lookAhead);
                     }
                     else
                     {
                         node = parseElse(parser);
                         listAppend(list, node);
                         parserLookAhead(parser);
-                        printToken(&parser->lookAhead);
                         break;
                     }
                 }
@@ -498,9 +613,6 @@ void parseStList(Parser* parser, SLList* list)
                 break;
         }
         parserLookAhead(parser);
-        printf("\n---- LOOK AHEAD -> ");
-
-        printToken(&parser->lookAhead);
     }
 }
 
@@ -508,34 +620,29 @@ AstNode* parseFunDec(Parser* parser)
 {
     printf("\n PARSE FUN DEC\n");
 
-    parserAdvance(parser);  // consume token
-    printToken(&parser->current);
-
+    parserAdvance(parser);
     if (!parserValidate(parser, KW_STATIC))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected 'static'", parser->current.line,
                   &parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, IDENTIFIER))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function name", parser->current.line,
                   &parser->current);
 
     AstNode* node = astCreateNode(AST_FUN_DEC);
-    AstBin* data = node->data;
-    node->token = parser->current;
+    tokenDeepCopy(&parser->current, &node->token);
+    AstBin* children = node->children;
     parserLookAhead(parser);
-    printf("\n---- LOOK AHEAD -> ");
-    printToken(&parser->lookAhead);
     switch (parser->lookAhead.type)
     {
         case LPAR:
             parserAdvance(parser);  // consume LPAR
+
             parserLookAhead(parser);
-            printToken(&parser->current);
             if (parser->lookAhead.type != RPAR)
             {
-                data->left = parseParams(parser);
+                children->left = parseParams(parser);
             }
 
             parserAdvance(parser);
@@ -543,33 +650,32 @@ AstNode* parseFunDec(Parser* parser)
                 errorExit(SYNTAX_ERROR, "Invalid syntax, expected ')'", parser->current.line,
                           &parser->current);
 
-            data->right = parseBlock(parser);
+            children->right = parseBlock(parser);
             break;
 
         case LCURLY:
-            data->right = parseBlock(parser);
+            children->right = parseBlock(parser);
             break;
         case ASSIGN:
             AstNode* params = astCreateNode(AST_PARAMS);
-            AstN* paramsData = params->data;
-            data->left = params;
+            AstN* paramschildren = params->children;
+            children->left = params;
+
             parserAdvance(parser);  // consume ASSIGN
 
             parserAdvance(parser);
-            printToken(&parser->current);
             if (!parserValidate(parser, LPAR))
                 errorExit(SYNTAX_ERROR, "Invalid syntax, expected '('", parser->current.line,
                           &parser->current);
 
             parserAdvance(parser);
-            printToken(&parser->current);
             if (!parserValidate(parser, IDENTIFIER) && !parserValidate(parser, GLOBAL_IDENTIFIER))
                 errorExit(SYNTAX_ERROR, "Invalid syntax, expected ID after '('",
                           parser->current.line, &parser->current);
 
             AstNode* leaf = astCreateNode(AST_IDENTIFIER);
-            leaf->token = parser->current;
-            listAppend(paramsData->stmtList, leaf);
+            tokenDeepCopy(&parser->current, &node->token);
+            listAppend(paramschildren->childrenList, leaf);
 
             parserAdvance(parser);
             if (!parserValidate(parser, RPAR))
@@ -592,7 +698,7 @@ AstNode* parseParams(Parser* parser)
 {
     printf("\nPARSE PARAMS\n");
     AstNode* node = astCreateNode(AST_PARAMS);
-    AstN* data = node->data;
+    AstN* children = node->children;
     parserLookAhead(parser);
     while (parser->lookAhead.type != RPAR)
     {
@@ -606,9 +712,8 @@ AstNode* parseParams(Parser* parser)
             case MULTILINE_STRING_LITERAL:
             case FLOAT_LITERAL:
                 AstNode* leaf = astCreateNode(AST_IDENTIFIER);
-                leaf->token = parser->current;
-                listAppend(data->stmtList, leaf);
-                printToken(&parser->current);
+                tokenDeepCopy(&parser->current, &leaf->token);
+                listAppend(children->childrenList, leaf);
                 parserLookAhead(parser);
                 if (parser->lookAhead.type == COMMA)
                 {
@@ -631,32 +736,26 @@ AstNode* parseParams(Parser* parser)
 AstNode* parseFunCall(Parser* parser)
 {
     printf("\nPARSE FUN CALL\n");
-
-    printToken(&parser->current);
     if (!parserValidate(parser, IDENTIFIER))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, LPAR))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '(' after identifier",
                   parser->current.line, &parser->current);
 
-    AstNode* node = astCreateNode(AST_FUN_CALL);
-    AstBin* data = node->data;
-    data->right = parseParams(parser);
-
     printf("\n FUNCALL SECOND PART\n");
+    AstNode* node = astCreateNode(AST_FUN_CALL);
+    AstBin* children = node->children;
+    children->right = parseParams(parser);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, RPAR))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected ')' after '(' or parameters",
                   parser->current.line, &parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, EOL))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected 'EOL' after ')'", parser->current.line,
                   &parser->current);
@@ -670,7 +769,6 @@ AstNode* parseIfj(Parser* parser)
     parserAdvance(parser);  // consume KW_IFJ
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, DOT))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '.' after 'Ifj'", parser->current.line,
                   &parser->current);
@@ -681,30 +779,26 @@ AstNode* parseIfj(Parser* parser)
         parserAdvance(parser);
     }
     AstNode* node = astCreateNode(AST_IFJ);
-    AstBin* data = node->data;
-    node->token = parser->current;
-    data->right = parseFunCall(parser);
+    tokenDeepCopy(&parser->current, &node->token);
+    AstBin* children = node->children;
+    children->right = parseFunCall(parser);
     return node;
 }
 
 AstNode* parseVarDec(Parser* parser)
 {
     printf("\n PARSE VAR DEC\n");
-
     parserAdvance(parser);  // consume KW_VAR
-    printToken(&parser->current);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, IDENTIFIER) && !parserValidate(parser, GLOBAL_IDENTIFIER))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected id after 'var'", parser->current.line,
                   &parser->current);
 
     AstNode* leaf = astCreateNode(AST_VAR_DEC);
-    leaf->token = parser->current;
+    tokenDeepCopy(&parser->current, &leaf->token);
 
     parserAdvance(parser);
-    printToken(&parser->current);
     if (!parserValidate(parser, EOL))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected EOL after ID", parser->current.line,
                   &parser->current);
@@ -715,11 +809,9 @@ AstNode* parseVarDec(Parser* parser)
 AstNode* parseVarAssign(Parser* parser)
 {
     printf("\n PARSE VAR ASSIGN\n");
-
     parserAdvance(parser);
     AstNode* leaf = astCreateNode(AST_IDENTIFIER);
-    leaf->token = parser->current;
-
+    tokenDeepCopy(&parser->current, &leaf->token);
     parserAdvance(parser);
     if (!parserValidate(parser, ASSIGN))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '=' after ID", parser->current.line,
@@ -728,28 +820,34 @@ AstNode* parseVarAssign(Parser* parser)
     parserLookAhead(parser);
 
     AstNode* node = astCreateNode(AST_VAR_ASSIGN);
-    AstBin* data = node->data;
-    data->left = leaf;
+    AstBin* children = node->children;
+    children->left = leaf;
 
     switch (parser->lookAhead.type)
     {
         case KW_IFJ:
-            data->right = parseIfj(parser);
+            children->right = parseIfj(parser);
             break;
+
         case IDENTIFIER:
             parserAdvance(parser);  // preapare token
             parserLookAhead(parser);
             if (parser->lookAhead.type == LPAR)
-                data->right = parseFunCall(parser);
+            {
+                children->right = parseFunCall(parser);
+            }
             else
-                data->right = parseExp(parser);
+            {
+                children->right = parseExp(parser);
+            }
             break;
 
         default:
             parserAdvance(parser);  // preapare token
-            data->right = parseExp(parser);
+            children->right = parseExp(parser);
             break;
     }
+
     return node;
 }
 
@@ -757,58 +855,57 @@ AstNode* parseReturn(Parser* parser)
 {
     printf("\n PARSE RETURN\n");
     parserAdvance(parser);  // consume KW_RETURN
-    printToken(&parser->current);
+
     parserAdvance(parser);  // preapare TOKEN
-    printToken(&parser->current);
     AstNode* node = astCreateNode(AST_RETURN);
-    AstBin* data = node->data;
-    data->right = parseExp(parser);
+    AstBin* children = node->children;
+    children->right = parseExp(parser);
     return node;
 }
 
 AstNode* parseIf(Parser* parser)
 {
     printf("\n PARSE IF\n");
-
     parserAdvance(parser);  // consume KW_IF
+
     parserAdvance(parser);  // preapare TOKEN
     AstNode* node = astCreateNode(AST_IF_STMT);
-    AstBin* data = node->data;
-    data->left = parseExp(parser);
-    data->right = parseBlock(parser);
+    AstBin* children = node->children;
+    children->left = parseExp(parser);
+    children->right = parseBlock(parser);
     return node;
 }
 
 AstNode* parseWhile(Parser* parser)
 {
     printf("\n PARSE WHILE\n");
-
     parserAdvance(parser);  // consume KW_IF
+
     parserAdvance(parser);  // preapare TOKEN
     AstNode* node = astCreateNode(AST_IF_STMT);
-    AstBin* data = node->data;
-    data->left = parseExp(parser);
-    data->right = parseBlock(parser);
+    AstBin* children = node->children;
+    children->left = parseExp(parser);
+    children->right = parseBlock(parser);
     return node;
 }
 
 AstNode* parseIfElse(Parser* parser)
 {
     printf("\n PARSE IF ELSE\n");
-
     parserAdvance(parser);  // consume KW_IF
+
     AstNode* node = astCreateNode(AST_IF_STMT);
-    AstBin* data = node->data;
-    data->left = parseExp(parser);
-    data->right = parseBlock(parser);
+    AstBin* children = node->children;
+    children->left = parseExp(parser);
+    children->right = parseBlock(parser);
     return node;
 }
 AstNode* parseElse(Parser* parser)
 {
     printf("\n PARSE ELSE\n");
     AstNode* node = astCreateNode(AST_IF_STMT);
-    AstBin* data = node->data;
-    data->right = parseBlock(parser);
+    AstBin* children = node->children;
+    children->right = parseBlock(parser);
     return node;
 }
 
@@ -842,7 +939,7 @@ const int PRECEDENCE_TABLE[NUM_PRECEDENCE][NUM_PRECEDENCE] = {
     /* != */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, -1, +1},
     /* && */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, +1, -1, +1},
     /* || */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, -1, +1},
-    /* NOT*/ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1},
+    /* NOT*/ {-1, -1, +0, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1},
     /* $  */ {-1, -1, -1, -1, +1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1}};
 ;
 
@@ -856,12 +953,14 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
         case FLOAT_LITERAL:
         case STRING_LITERAL:
         case MULTILINE_STRING_LITERAL:
-        case KW_TYPE_BOOL:
-        case KW_TYPE_NULL:
-        case KW_TYPE_NUM:
-        case KW_TYPE_STRING:
         case KW_VAL_NULL:
             return PREC_ID;
+
+        case KW_TYPE_NUM:
+        case KW_TYPE_NULL:
+        case KW_TYPE_BOOL:
+        case KW_TYPE_STRING:
+            return PREC_TYPE;
 
         case IS_EQUAL:
         case IS_NOT_EQUAL:
@@ -907,84 +1006,102 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
 
 AstNode* reduceExpression(AstStack* stack)
 {
-    // Popneme pravý operand
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
-    printToken(&right->token);
 
-    // Popneme operátor
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
-    printToken(&op->token);
-    // Popneme levý operand
+
     AstNode* left = astStackPop(stack);
     if (!left) errorExit(SYNTAX_ERROR, "Reduce: Missing left operand", 0, NULL);
-    printToken(&left->token);
-    // Nastavíme children přímo do existujícího operátorového node
-    if (right->token.type != RPAR)
-    {
-        AstBin* binData = (AstBin*)op->data;
-        binData->left = left;
-        binData->right = right;
-    }
 
-    //   // Semantická kontrola
-    //   if (op->token.type == KW_IS)
-    //   {
-    //       if (!isVariable(left))
-    //           errorExit(SEMANTIC_ERROR, "'is' left operand must be variable", 0, NULL);
-    //       if (!isTypeToken(right->token))
-    //           errorExit(SEMANTIC_ERROR, "'is' right operand must be type", 0, NULL);
-    //       op->exprType = TYPE_BOOL;
-    //   }
-    //   else
-    //   {
-    //       op->exprType = getResultType(left->exprType, right->exprType, op->token.type);
-    //   }
-    //
-    // Pushneme node zpět na stack
+    AstBin* binchildren = (AstBin*)op->children;
+    op->type = AST_EXPRESSION;
+    binchildren->left = left;
+    binchildren->right = right;
 
     return op;
 }
 
-AstNode* createNodeFromToken(Token t)
+AstNode* reduceNot(AstStack* stack)
+{
+    AstNode* right = astStackPop(stack);
+    if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
+
+    AstNode* op = astStackPop(stack);
+    if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing NOT operator", 0, NULL);
+
+    AstBin* binchildren = (AstBin*)op->children;
+    op->type = AST_EXPRESSION;
+    binchildren->right = right;
+
+    return op;
+}
+
+AstNode* reducePar(AstStack* stack)
+{
+    AstNode* op = astStackPop(stack);
+    if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
+
+    AstNode* lParNode = astStackPop(stack);
+    if (!lParNode) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
+
+    astDispose(lParNode);
+
+    return op;
+}
+AstNode* createNodeFromToken(Token* t)
 {
     AstNode* node;
-    switch (t.type)
+
+    printf("\nCREATE NODE FROM TOKEN\n");
+    printf("Token pointer: %p, value pointer: %p, stringVal: %p\n", (void*)&t, (void*)t->value,
+           t->value ? (void*)t->value->stringVal : NULL);
+
+    switch (t->type)
     {
         case IDENTIFIER:
         case GLOBAL_IDENTIFIER:
+        case KW_TYPE_BOOL:
+        case KW_TYPE_NULL:
+        case KW_TYPE_NUM:
+        case KW_TYPE_STRING:
             node = astCreateNode(AST_IDENTIFIER);
-            node->token = t;
+            tokenDeepCopy(t, &node->token);
             break;
+
         case INT_LITERAL:
         case FLOAT_LITERAL:
         case STRING_LITERAL:
         case MULTILINE_STRING_LITERAL:
+        case KW_VAL_NULL:
             node = astCreateNode(AST_LITERAL);
-            node->token = t;
+            tokenDeepCopy(t, &node->token);
             break;
         default:
             node = astCreateNode(AST_OPERATOR);
-            node->token = t;
+            tokenDeepCopy(t, &node->token);
             break;
     }
-    node->token = t;
+
+    printf("AST node pointer: %p, token pointer: %p, value pointer: %p, stringVal: %p\n",
+           (void*)node, (void*)&node->token, (void*)node->token.value,
+           node->token.value ? (void*)node->token.value->stringVal : NULL);
+
     return node;
 }
 
 AstNode* parseExp(Parser* parser)
 {
     printf("\nPARSE EXPRESSION\n");
+
     AstStack stack;
     astStackInit(&stack, ASTSTACK_MAX);
     if (!stack.array) return NULL;
+
     parserLookAhead(parser);
-    printToken(&parser->current);
     while (parser->lookAhead.type != LCURLY && parser->current.type != EOL)
     {
-        AstNode* node;
-
         AstNode* top = astStackIsEmpty(&stack) ? NULL : astStackNextOp(&stack);
         int currentIdx = getPrecedenceSymbol(parser->current.type);
         int stackIdx = top ? getPrecedenceSymbol(top->token.type) : PREC_END;
@@ -995,7 +1112,7 @@ AstNode* parseExp(Parser* parser)
         printToken(&parser->current);
         printf("\n%d, %d, %d\n", stackIdx, currentIdx, action);
 
-        node = createNodeFromToken(parser->current);
+        AstNode* node = createNodeFromToken(&parser->current);
 
         if (action == -1)
         {
@@ -1005,39 +1122,69 @@ AstNode* parseExp(Parser* parser)
         }
         else if (action == 1)
         {
-            printf("\nREDUCE\n");
-
-            AstNode* reduced = reduceExpression(&stack);
-
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
-            astStackPush(&stack, reduced);
-            continue;
-            // if (node) astStackPush(&stack, node);
+            AstNode* reduced;
+            if (top->token.type == LPAR)
+            {
+                astDispose(node);
+                reduced = reducePar(&stack);
+                if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+                astStackPush(&stack, reduced);
+            }
+            else if (top->token.type == LOGICAL_NOT)
+            {
+                reduced = reduceNot(&stack);
+                if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+                astStackPush(&stack, reduced);
+                continue;
+            }
+            else
+            {
+                reduced = reduceExpression(&stack);
+                if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+                astStackPush(&stack, reduced);
+                continue;
+            }
         }
         else
         {
-            printToken(&parser->current);
             errorExit(SYNTAX_ERROR, "Invalid token in expression", parser->current.line,
                       &parser->current);
         }
         parserAdvance(parser);
         parserLookAhead(parser);
     }
-    while (stack.topIndex != 0)
+    while (stack.topIndex > 0)
     {
         printf("\nREDUCE\n");
-
-        AstNode* reduced = reduceExpression(&stack);
-
-        if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
-        astStackPush(&stack, reduced);
+        AstNode* reduced;
+        AstNode* top = astStackNextOp(&stack);
+        if (top->token.type == LPAR)
+        {
+            reduced = reducePar(&stack);
+            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+            astStackPush(&stack, reduced);
+        }
+        else if (top->token.type == LOGICAL_NOT)
+        {
+            reduced = reduceNot(&stack);
+            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+            astStackPush(&stack, reduced);
+            continue;
+        }
+        else
+        {
+            reduced = reduceExpression(&stack);
+            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+            astStackPush(&stack, reduced);
+            continue;
+        }
     }
     AstNode* expression = NULL;
 
     if (!astStackIsEmpty(&stack))
         expression = astStackTop(&stack);
     else
-        expression = createNodeFromToken(parser->current);
+        expression = createNodeFromToken(&parser->current);
     astStackDispose(&stack);
     printf("\nEND ---------------- PARSE EXPRESSION\n");
 

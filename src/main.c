@@ -35,14 +35,13 @@ int main(int argc, char const* argv[])
     }
     else if (argc == 3)
     {
-        int prefix[100] = {0};  // max tree depth 100
+        int prefix[128] = {0};  // in main or root call
         Scanner* scanner = malloc(sizeof(Scanner));
         FILE* source = fopen(argv[argc - 1], "r");
 
         if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
 
         initScanner(scanner, source);
-        //readPrologue(scanner);
         Parser* parser = parserInit(scanner);
 
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)
@@ -55,15 +54,12 @@ int main(int argc, char const* argv[])
             {
                 getNextToken(scanner, token);
                 printToken(token);
+                freeToken(token);
             }
+            free(token);
         }
         if (strcmp(argv[argc - 2], "--test-parser") == 0)
         {
-            Token* token = malloc(sizeof(Token));
-            if (!token)
-                errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
-                          NULL);
-
             readPrologue(scanner);
             if (!scanner->prologueRead)
                 errorExit(SYNTAX_ERROR,
@@ -73,6 +69,8 @@ int main(int argc, char const* argv[])
             printASTTree(parser->root, 0, 1, prefix);
             astDispose(parser->root);
         }
+        free(scanner);
+        free(parser);
     }
 
     else

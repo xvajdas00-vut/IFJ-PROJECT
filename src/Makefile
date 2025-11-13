@@ -2,8 +2,14 @@
 # Compiles all .c files in the current directory into one executable called "compiler"
 
 # Compiler and flags
+
+#
+# use sanitize for another thing like valgrind, cannot be used simulatneousy (idk spelling)
+#
+
+
 CC := gcc
-CFLAGS := -Wall -Wextra -Werror -std=c99
+CFLAGS := -Wall -Wextra -Werror -std=c99 # -fsanitize=address
 
 # Source files and object files
 SRC := $(wildcard *.c)

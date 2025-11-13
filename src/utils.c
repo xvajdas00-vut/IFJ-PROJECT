@@ -17,6 +17,37 @@
 #include "error.h"
 #include "parser.h"
 
+void printEscapedString(const char* str)
+{
+    if (!str) return;
+
+    while (*str)
+    {
+        switch (*str)
+        {
+            case '\n':
+                putchar('\\');
+                putchar('n');
+                break;
+            case '\t':
+                putchar('\\');
+                putchar('t');
+                break;
+            case '\r':
+                putchar('\\');
+                putchar('r');
+                break;
+            case '\\':
+                putchar('\\');
+                putchar('\\');
+                break;
+            default:
+                putchar(*str);
+        }
+        str++;
+    }
+}
+
 const char* tokenTypeStr(TokenType type)
 {
     switch (type)
@@ -148,7 +179,7 @@ void printTokenValue(Token* token)
         case GLOBAL_IDENTIFIER:
         case STRING_LITERAL:
         case MULTILINE_STRING_LITERAL:
-            printf("%s", token->value->stringVal);
+            printEscapedString(token->value->stringVal);
             break;
         case KW_VAL_NULL:
         case KW_TYPE_NULL:
@@ -181,6 +212,8 @@ const char* astNodeTypeName(AstNodeType type)
     {
         case AST_CLASS_DEC:
             return "CLASS_DEC";
+        case AST_EXPRESSION:
+            return "EXPRESSION";
         case AST_VAR_DEC:
             return "VAR_DEC";
         case AST_VAR_ASSIGN:
@@ -223,17 +256,17 @@ const char* tokenTypeName(TokenType type)
     switch (type)
     {
         case INT_LITERAL:
-            return "INT_LITERAL";
+            return "";
         case FLOAT_LITERAL:
-            return "FLOAT_LITERAL";
+            return "";
         case STRING_LITERAL:
-            return "STRING_LITERAL";
+            return "";
         case MULTILINE_STRING_LITERAL:
-            return "MULTILINE_STRING_LITERAL";
+            return "";
         case IDENTIFIER:
-            return "IDENTIFIER";
+            return "";
         case GLOBAL_IDENTIFIER:
-            return "GLOBAL_IDENTIFIER";
+            return "";
         case EOF_TOKEN:
             return "EOF";
         case DIVIDE:
@@ -273,21 +306,24 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
     if (!node) return;
 
     // Print the vertical branch lines
-    for (int i = 0; i < level; i++) printf("%s", prefix[i - 1] ? "│  " : "   ");
+    for (int i = 1; i < level; i++) printf("%s", prefix[i - 1] ? "│  " : "   ");
 
     // Print branch connector
     if (level > 0) printf("%s─ ", isLast ? "└" : "├");
 
     // Print node info
-    printf("[%s] [%s] [", astNodeTypeName(node->type), tokenTypeName(node->token.type));
-    printTokenValue(&node->token);
+    printf("[%s ", astNodeTypeName(node->type));
+    if (node->token.type != NONE)
+    {
+        printf("%s ", tokenTypeName(node->token.type));
+        printTokenValue(&node->token);
+    }
     printf("]\n");
 
     // Collect children
     AstNode** children = NULL;
     int childCount = 0;
-
-    if (node->data)
+    if (node->children)
     {
         switch (node->type)
         {
@@ -295,6 +331,7 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
             case AST_VAR_ASSIGN:
             case AST_IF_STMT:
             case AST_FUN_DEC:
+            case AST_EXPRESSION:
             case AST_RETURN:
             case AST_FUN_SET:
             case AST_FUN_GET:
@@ -305,7 +342,7 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
             case AST_IF_ELSE_STMT:
             case AST_IFJ:
             {
-                AstBin* bin = (AstBin*)node->data;
+                AstBin* bin = (AstBin*)node->children;
                 if (bin->left) childCount++;
                 if (bin->right) childCount++;
                 if (childCount > 0)
@@ -321,8 +358,9 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
             case AST_BLOCK:
             case AST_PARAMS:
             {
-                AstN* ndata = (AstN*)node->data;
-                ListItem* item = ndata->stmtList ? ndata->stmtList->firstItem : NULL;
+                AstN* nchildren = (AstN*)node->children;
+                ListItem* item =
+                    nchildren->childrenList ? nchildren->childrenList->firstItem : NULL;
 
                 // Count children
                 ListItem* temp = item;

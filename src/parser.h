@@ -74,6 +74,7 @@ typedef enum
     AST_LITERAL,
     AST_TYPE,
     AST_IDENTIFIER,
+    AST_EXPRESSION,
     AST_FUN_DEC,
     AST_FUN_SET,
     AST_FUN_GET,
@@ -87,6 +88,14 @@ typedef enum
     AST_OPERATOR
 } AstNodeType;
 
+typedef enum
+{
+    TYPE_INT = 1 << 0,     // 0001
+    TYPE_STRING = 1 << 1,  // 0010
+    TYPE_FLOAT = 1 << 2,   // 0100
+    TYPE_NULL = 1 << 3,    // 1000
+} ExprType;
+
 /**
  * @brief Default type of node
  *
@@ -95,7 +104,8 @@ typedef struct AstNode
 {
     AstNodeType type;  // Type of Node in AST
     Token token;       // Token
-    void* data;        // Pointer to Children of AST Binary or with 3 or more
+    void* children;    // Pointer to Children of AST Binary or with 3 or more
+    ExprType expressionType;
 } AstNode;
 
 /**
@@ -114,7 +124,7 @@ typedef struct
  */
 typedef struct
 {
-    SLList* stmtList;  // Body of Block
+    SLList* childrenList;  // Body of Block
 } AstN;
 
 //* ----------------------------------------------------- */
@@ -143,14 +153,6 @@ typedef struct
     int topIndex;     // index vrcholu zásobníku
     int capacity;     // aktuální kapacita
 } AstStack;
-
-typedef enum
-{
-    TYPE_INT = 1 << 0,     // 0001
-    TYPE_STRING = 1 << 1,  // 0010
-    TYPE_FLOAT = 1 << 2,   // 0100
-    TYPE_NULL = 1 << 3,    // 1000
-} ExprType;
 
 typedef enum
 {

@@ -70,6 +70,7 @@ typedef enum
 
     // --- ERROR ---
     TOKEN_ERROR,
+    NONE
 
 } TokenType;
 
