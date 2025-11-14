@@ -1,0 +1,98 @@
+#define HT_SIZE 16
+
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
+
+typedef struct Symbol{
+    char * name;
+    TypeKind type;
+    SymbolKind kind;
+    int scope; // for debug?
+    int line_of_code; // for debug? - tell the user which line the error is
+    int num_of_params; // for functions
+    Symbol * next; // used for hashTable
+}Symbol;
+
+typedef enum{
+    TYPE_STRING,
+    TYPE_INT,
+    TYPE_FLOAT,
+    TYPE_BOOL,
+    TYPE_FUNC,
+    TYPE_ARRAY,
+    TYPE_CLASS,
+    TYPE_VOID,
+} TypeKind;
+
+typedef enum{
+    SYM_VAR,
+    SYM_PARAM,
+    SYM_FUNC,
+    SYM_CLASS,
+    SYM_CONST,
+}SymbolKind;
+
+
+typedef struct {
+    Symbol * table[HT_SIZE];            // vlastní hash tabulka
+    HashTableLL *prev;     // ukazatel na vyšší scope
+    HashTableLL *next;     // ukazatel na další nižší scope
+} HashTableLL;
+
+/**
+ * @brief create copy of a give string
+ * @param 
+ * @param 
+ */
+char *strdup_safe(const char *s);
+
+/**
+ * @brief Copy first parameter into second parameter
+ * @param symbol copy this symbol
+ * @param copyHere copy into this symbol
+ */
+void duplicateSymbolValues(Symbol * symbol, Symbol * copyHere);
+
+/** 
+ *
+ * @brief Initialize the hashtable linked list or insert hashtable to the end of linked list
+ * @param list - linked list of hashtables
+*/
+void createNewScope(HashTableLL **list);
+
+/**
+ * @brief Get hash for indexing in hashtable
+ */
+int getHash(char *name);
+/**
+ * @brief Search hashtable and 
+ * @param table hashtable to search in
+ * @param name try to find symbol with this name
+ */
+Symbol * searchSymbol(Symbol **table, char *name);
+
+/**
+ * @brief create or update a value inside the table
+ * @param table hashtable to search in
+ * @param symbol create/update the symbol with given name
+ */
+bool insertSymbol(Symbol ** table, Symbol * symbol);
+/**
+ * @brief delete/free hashtable
+ * @param table - hashtable
+ * 
+ */
+void deleteScope(Symbol **table);
+/**
+ * @brief Delete whole linked list of hashtables
+ * 
+ */
+void deleteAllScopes(HashTableLL **list);
+
+/**
+ * @brief Search from the last scope to the top
+ * @param list linked list of hashtables
+ * @param symbol find symbol of this name
+ */
+Symbol * searchSymbolInAllScopes(HashTableLL **list, char * name);
