@@ -23,31 +23,12 @@
 /**
  * @brief Initialize code generator
  */
-CodeGenerator* codegenInit(void)
+void codeGeneratorInit(CodeGenerator *codeGen)
 {
-    CodeGenerator* gen = malloc(sizeof(CodeGenerator));
-    if (!gen)
-    {
-        errorExit(INTERNAL_ERROR, "Failed to allocate CodeGenerator", 0, NULL);
-    }
-    
-    gen->labelCounter = 0;
-    gen->tempVarCounter = 0;
-    gen->inFunction = false;
-    gen->currentFunction = NULL;
-    
-    return gen;
-}
-
-/**
- * @brief Dispose code generator
- */
-void codegenDispose(CodeGenerator* gen)
-{
-    if (gen)
-    {
-        free(gen);
-    }
+    codeGen->frameDepth = 0;
+    codeGen->inFunction = false;
+    codeGen->labelCounter = 0;
+    codeGen->tempVarCounter = 0;
 }
 
 /**
@@ -104,68 +85,45 @@ char* genTempVar(CodeGenerator* gen)
  */
 void generate(AstNode *astRoot)
 {
-    printf("\nGENERATE IFJCODE25\n\n");
+    printf("\nGENERATE IFJCODE25\n--------------------------------\n\n");
+
+    CodeGenerator codeGen;
+    codeGeneratorInit(&codeGen);
+
     // AstRoot odkazuje na class Program (jediná class celého souboru?)
-    gen_node(astRoot);
+    gen_node(astRoot, &codeGen);
 }
 
 /**
  * @brief Dispatches code generation for a given AST node.
  * @param node Pointer to the AST node to be processed.
  */
-void gen_node(AstNode *node)
+void gen_node(AstNode *node, CodeGenerator *codeGen)
 {
     switch (node->type)
     {
         case AST_CLASS_DEC:
-            gen_class_dec(node);
+            gen_class_dec(node, codeGen);
             break;
-        case AST_FUN_DEC:
-            gen_fun_dec(node);
-            break;
-            
-        case AST_VAR_DEC:
-            gen_var_dec(node);
-            break;
-            
-        case AST_VAR_ASSIGN:
-            gen_var_assign(node);
-            break;
-            
-        case AST_RETURN:
-            gen_return(node);
-            break;
-            
+
         case AST_BLOCK:
-            gen_block(node);
+            gen_block(node, codeGen);
             break;
-            
-        case AST_IF_STMT:
-            gen_if_stmt(node);
+
+        case AST_VAR_DEC:
+            gen_var_dec(node, codeGen);
             break;
-            
-        case AST_ELSE_STMT:
-            gen_else_stmt(node);
+
+        case AST_FUN_DEC:
+            gen_fun_dec(node, codeGen);
             break;
-            
-        case AST_IFJ:
-            gen_ifj(node);
+
+        case AST_RETURN:
+            gen_return(node, codeGen);
             break;
-            
-        case AST_FUN_CALL:
-            gen_fun_call(node);
-            break;
-            
-        case AST_OPERATOR:
-            gen_operator(node);
-            break;
-            
-        case AST_LITERAL:
-            gen_literal(node);
-            break;
-            
-        case AST_IDENTIFIER:
-            gen_identifier(node);
+
+        case AST_PARAMS:
+            gen_params(node, codeGen);
             break;
 
         default:
@@ -177,126 +135,235 @@ void gen_node(AstNode *node)
  * @brief Generates code for a class declaration node (AST_CLASS_DEC).
  * @param node Pointer to the AST node representing a class declaration.
  */
-void gen_class_dec(AstNode *node)
+void gen_class_dec(AstNode *node, CodeGenerator *codeGen)
 {
-    SLList *childNodesList = ((AstN *)node->data)->stmtList;
-    printf("%ld\n", childNodesList->count);
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME\n");
 
-    ListItem *childItem = childNodesList->firstItem;
-    AstNode *childNode = childItem->item;
+    gen_node_children(node, codeGen);
+}
 
-    if (astNodeTypeName(childNode->type))
-    {
-        printf("Node type is UNKNOWN\n");
-    }
-    else
-    {
-        printf("%s\n", astNodeTypeName(childNode->type));
-    }
-
-    int prefix[100] = {0};  // max tree depth 100
-    printASTTree(node, 0, 0, prefix);
+/**
+ * @brief Generates code for a block node (AST_BLOCK).
+ * @param node Pointer to the AST node representing a block of statements.
+ */
+void gen_block(AstNode *node, CodeGenerator *codeGen)
+{
+    gen_node_children(node, codeGen);
 }
 
 /**
  * @brief Generates code for a variable declaration node (AST_VAR_DEC).
  * @param node Pointer to the AST node representing a variable declaration.
  */
-void gen_var_dec(AstNode *node);
+void gen_var_dec(AstNode *node, CodeGenerator *codeGen)
+{
+    // AST_VAR_DEC nikdy nebude mít děti, je to list (myslim)
+    // Podle tokenu zjiti, v jakém scopu se vytváří variable?
+    // Podle dat tokenu zjisti jeho název
+    // Symtable check?
+
+    if (node == NULL) return;
+
+    if (node->token.type == GLOBAL_IDENTIFIER)
+    {
+        emitLine("DEFVAR GF@%s$", node->token.value->stringVal);
+    }
+
+    else if (node->token.type == IDENTIFIER)
+    {
+        emitLine("DEFVAR LF@%s$%d", node->token.value->stringVal, codeGen->frameDepth);
+    }
+}
 
 /**
  * @brief Generates code for a variable assignment node (AST_VAR_ASSIGN).
  * @param node Pointer to the AST node representing a variable assignment.
  */
-void gen_var_assign(AstNode *node);
+void gen_var_assign(AstNode *node, CodeGenerator *codeGen);
+
+/**
+ * @brief Generates code for a function declaration node (AST_FUN_DEC).
+ * @param node Pointer to the AST node representing a function declaration.
+ */
+void gen_fun_dec(AstNode *node, CodeGenerator *codeGen)
+{
+    // Získán z symtable
+    // long funParamCount = 0;
+    /*if (((AstBin *)node->data)->left->type == AST_PARAMS)
+        funParamCount = ((AstN *)((AstBin *)node->data)->left->data)->stmtList->count;*/
+
+    // Vstupní parametry předány na stacku
+    // Return bude vracet na stacku taky
+    // Verze s předáváním parametrů na zásobníku
+    // Konvence volání cdecl
+    //      Na zásobník předává zprava doleva
+    //      Uklízí volající
+    // TODO: Pokud funkce je main bez params, tak negenerovat návěští, je to hlavní funkce
+    codeGen->frameDepth += 1;
+    codeGen->inFunction = true;
+    codeGen->indent += 1;
+
+    emitLine("\nLABEL %s$%d", node->token.value->stringVal, 0);
+
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME\n");
+
+    gen_node_children(node, codeGen);
+}
 
 /**
  * @brief Generates code for a return statement node (AST_RETURN).
  * @param node Pointer to the AST node representing a return statement.
  */
-void gen_return(AstNode *node);
+void gen_return(AstNode *node, CodeGenerator *codeGen)
+{
+    emitLine("\nPUSHS LF@%s$%d", ((AstBin *)node->data)->right->token.value->stringVal,
+             codeGen->frameDepth);
+    emitLine("POPS LF@%ret");  // ? nejsem si jistej ještě, ale v případě return a, se musí něco
+                               // vrátit na zásobníku
+    emitLine("POPFRAME");
+    emitLine("RETURN");
+
+    // NOTE: Zatím jsem tohle moc nepromyslel
+    codeGen->inFunction = false;
+    codeGen->frameDepth -= 1;
+}
 
 /**
  * @brief Generates code for a literal node (AST_LITERAL).
  * @param node Pointer to the AST node representing a literal value (int, float, string, bool,
  * etc.).
  */
-void gen_literal(AstNode *node);
+void gen_literal(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a type node (AST_TYPE).
  * @param node Pointer to the AST node representing a data type.
  */
-void gen_type(AstNode *node);
+void gen_type(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an identifier node (AST_IDENTIFIER).
  * @param node Pointer to the AST node representing an identifier (variable, function, etc.).
  */
-void gen_identifier(AstNode *node);
-
-/**
- * @brief Generates code for a function declaration node (AST_FUN_DEC).
- * @param node Pointer to the AST node representing a function declaration.
- */
-void gen_fun_dec(AstNode *node);
+void gen_identifier(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function setter node (AST_FUN_SET).
  * @param node Pointer to the AST node representing a setter function.
  */
-void gen_fun_set(AstNode *node);
+void gen_fun_set(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function getter node (AST_FUN_GET).
  * @param node Pointer to the AST node representing a getter function.
  */
-void gen_fun_get(AstNode *node);
+void gen_fun_get(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function call node (AST_FUN_CALL).
  * @param node Pointer to the AST node representing a function call.
  */
-void gen_fun_call(AstNode *node);
+void gen_fun_call(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an if statement node (AST_IF_STMT).
  * @param node Pointer to the AST node representing an if statement.
  */
-void gen_if_stmt(AstNode *node);
+void gen_if_stmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an if-else statement node (AST_IF_ELSE_STMT).
  * @param node Pointer to the AST node representing an if-else statement.
  */
-void gen_if_else_stmt(AstNode *node);
+void gen_if_else_stmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an else statement node (AST_ELSE_STMT).
  * @param node Pointer to the AST node representing an else statement.
  */
-void gen_else_stmt(AstNode *node);
+void gen_else_stmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an IFJ built-in function node (AST_IFJ).
  * @param node Pointer to the AST node representing an IFJ built-in function (e.g., Ifj.write).
  */
-void gen_ifj(AstNode *node);
-
-/**
- * @brief Generates code for a block node (AST_BLOCK).
- * @param node Pointer to the AST node representing a block of statements.
- */
-void gen_block(AstNode *node);
+void gen_ifj(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a parameters node (AST_PARAMS).
  * @param node Pointer to the AST node representing a list of parameters in a function or call.
  */
-void gen_params(AstNode *node);
+void gen_params(AstNode *node, CodeGenerator *codeGen)
+{
+    // Děti PARAMS jsou vždy IDENTIFIER nebo LITERAL -> listy (bez dat, rovnou token)
+
+    AstN *nodeChildren = (AstN *)node->data;
+    SLList *nodeList = nodeChildren->stmtList;
+
+    ListItem *currentItem = nodeList->firstItem;
+
+    while (currentItem != NULL)
+    {
+        emitLine("DEFVAR LF@%s$%d", currentItem->item->token.value->stringVal, codeGen->frameDepth);
+        emitLine("POPS LF@%s$%d", currentItem->item->token.value->stringVal, codeGen->frameDepth);
+
+        currentItem = currentItem->next;
+    }
+}
 
 /**
  * @brief Generates code for an operator node (AST_OPERATOR).
  * @param node Pointer to the AST node representing an operator (+, -, *, /, <, >, etc.).
  */
-void gen_operator(AstNode *node);
+void gen_operator(AstNode *node, CodeGenerator *codeGen);
+
+void gen_node_children(AstNode *node, CodeGenerator *codeGen)
+{
+    if (!node) return;
+
+    switch (node->type)
+    {
+        case AST_BLOCK:
+        case AST_PARAMS:
+            // AstN
+            {
+                AstN *nodeChildren = (AstN *)node->data;
+                SLList *nodeList = nodeChildren->stmtList;
+
+                ListItem *currentItem = nodeList->firstItem;
+
+                while (currentItem != NULL)
+                {
+                    // printf("%s\n", astNodeTypeName(currentItem->item->type)); // test print
+                    gen_node(currentItem->item, codeGen);
+
+                    currentItem = currentItem->next;
+                }
+            }
+            break;
+
+        case AST_IDENTIFIER:
+        case AST_LITERAL:
+            break;
+
+        default:
+            // AstBin
+            {
+                AstBin *nodeChildren = (AstBin *)node->data;
+                if (nodeChildren->left)
+                {
+                    // printf("%s\n", astNodeTypeName(nodeChildren->left->type));  // test print
+                    gen_node(nodeChildren->left, codeGen);
+                }
+
+                if (nodeChildren->right)
+                {
+                    // printf("%s\n", astNodeTypeName(nodeChildren->right->type));  // test print
+                    gen_node(nodeChildren->right, codeGen);
+                }
+            }
+            break;
+    }
+}
