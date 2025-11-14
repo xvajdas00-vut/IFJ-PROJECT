@@ -5,10 +5,10 @@ DEFVAR GF@counter
 MOVE GF@counter string@
 
 LABEL while
-JUMPIFEQ end GF@counter string@aaaaaaaaaaaaa
-WRITE GF@counter
-WRITE string@\010
-CONCAT GF@counter GF@counter string@a
+    JUMPIFEQ end GF@counter string@aaaaaaaaaaaaa
+    WRITE GF@counter
+    WRITE string@\010
+    CONCAT GF@counter GF@counter string@a
 JUMP while
 
 LABEL end

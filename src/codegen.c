@@ -12,13 +12,11 @@
 
 #include "codegen.h"
 
+#include <stdio.h>
 #include <string.h>
 
-#include <stdio.h>
-
-#include "utils.h"
-
 #include "error.h"
+#include "utils.h"
 
 /**
  * @brief Initialize code generator
@@ -38,21 +36,21 @@ void codeGeneratorInit(CodeGenerator *codeGen)
  * @param base Base for label name
  * @return Newly allocated string with unique label (caller must free)
  */
-char* genUniqueLabel(CodeGenerator *gen, const char *base)
+char *genUniqueLabel(CodeGenerator *gen, const char *base)
 {
-    char* label = malloc(64);
+    char *label = malloc(64);
     if (!label)
     {
         errorExit(INTERNAL_ERROR, "Failed to allocate label", 0, NULL);
     }
 
     char num[16];
-    sprintf(num, "%d", gen->labelCounter++);   // conversion int → string
+    sprintf(num, "%d", gen->labelCounter++);  // conversion int → string
 
-    strcpy(label, "$");     // IFJcode25 label must start with $
-    strcat(label, base);    // add base
-    strcat(label, "_");     // add "_"
-    strcat(label, num);     // add number
+    strcpy(label, "$");   // IFJcode25 label must start with $
+    strcat(label, base);  // add base
+    strcat(label, "_");   // add "_"
+    strcat(label, num);   // add number
 
     return label;
 }
@@ -62,9 +60,9 @@ char* genUniqueLabel(CodeGenerator *gen, const char *base)
  * E.g. $$tmp0, $$tmp1 ...
  * @param gen Pointer to code generator state
  */
-char* genTempVar(CodeGenerator* gen)
+char *genTempVar(CodeGenerator *gen)
 {
-    char* var = malloc(32);
+    char *var = malloc(32);
     if (!var)
     {
         errorExit(INTERNAL_ERROR, "Failed to allocate temporary variable", 0, NULL);
