@@ -37,6 +37,53 @@ void gen_node(AstNode *node)
         case AST_CLASS_DEC:
             gen_class_dec(node);
             break;
+        case AST_FUN_DEC:
+            gen_fun_dec(node);
+            break;
+            
+        case AST_VAR_DEC:
+            gen_var_dec(node);
+            break;
+            
+        case AST_VAR_ASSIGN:
+            gen_var_assign(node);
+            break;
+            
+        case AST_RETURN:
+            gen_return(node);
+            break;
+            
+        case AST_BLOCK:
+            gen_block(node);
+            break;
+            
+        case AST_IF_STMT:
+            gen_if_stmt(node);
+            break;
+            
+        case AST_ELSE_STMT:
+            gen_else_stmt(node);
+            break;
+            
+        case AST_IFJ:
+            gen_ifj(node);
+            break;
+            
+        case AST_FUN_CALL:
+            gen_fun_call(node);
+            break;
+            
+        case AST_OPERATOR:
+            gen_operator(node);
+            break;
+            
+        case AST_LITERAL:
+            gen_literal(node);
+            break;
+            
+        case AST_IDENTIFIER:
+            gen_identifier(node);
+            break;
 
         default:
             break;
