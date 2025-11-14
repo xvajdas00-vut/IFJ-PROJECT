@@ -49,7 +49,7 @@ int getHash(char *name)
 
 Symbol * searchSymbol(Symbol **table, char *name)
 {
-  int index = get_hash(name);
+  int index = getHash(name);
   Symbol * item = table[index];
 
   while (item != NULL){
@@ -68,7 +68,7 @@ void duplicateSymbolValues(Symbol * symbol, Symbol * copyHere)
     copyHere->kind = symbol->kind;
     copyHere->line_of_code = symbol->line_of_code;
     copyHere->scope = symbol->scope;
-    copyHere->next = symbol->next;
+    // next is not copied
     
 }
 
@@ -77,7 +77,7 @@ bool insertSymbol(Symbol ** table, Symbol * symbol)
   
   if(table == NULL || symbol->name == NULL) return false; // kontrola parametrů
 
-  Symbol *found = ht_search(table, symbol->name);
+  Symbol *found = searchSymbol(table, symbol->name);
   if (found != NULL){ // key nalezen v tabulce
     duplicateSymbolValues(symbol, found);
     return true;
@@ -86,7 +86,7 @@ bool insertSymbol(Symbol ** table, Symbol * symbol)
     if(found == NULL) return false; //alokace selhala
 
     duplicateSymbolValues(symbol, found);
-    int index = get_hash(found->name);
+    int index = getHash(found->name);
     found->next = table[index];
 
     table[index] = found; // vložení na začátek seznamu
@@ -117,7 +117,7 @@ void deleteAllScopes(HashTableLL **list)
 
     while (current != NULL) {
         next = current->next;
-        ht_delete(current->table);
+        deleteScope(current->table);
         free(current);
         current = next;
     }
@@ -138,7 +138,7 @@ Symbol * searchSymbolInAllScopes(HashTableLL **list, char * name){
 
     while(current != NULL) // search from most recent scope to older
     {
-        Symbol *found = ht_search(current->table, name);
+        Symbol *found = searchSymbol(current->table, name);
         if (found != NULL) {
             return found; // našel
         }

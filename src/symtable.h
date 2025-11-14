@@ -32,7 +32,7 @@ typedef enum{
     SYM_CONST,
 }SymbolKind;
 
-
+typedef struct HashTableLL HashTableLL;
 typedef struct {
     Symbol * table[HT_SIZE];            // vlastní hash tabulka
     HashTableLL *prev;     // ukazatel na vyšší scope
@@ -41,8 +41,8 @@ typedef struct {
 
 /**
  * @brief create copy of a give string
- * @param 
- * @param 
+ * @param s copy and allocate given string 
+ * 
  */
 char *strdup_safe(const char *s);
 
@@ -95,3 +95,4 @@ void deleteAllScopes(HashTableLL **list);
  * @param symbol find symbol of this name
  */
 Symbol * searchSymbolInAllScopes(HashTableLL **list, char * name);
+
