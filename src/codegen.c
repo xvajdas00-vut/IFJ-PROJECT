@@ -1,6 +1,7 @@
 /**
  * @file codegen.h
  * @author Martin Dolníček (xdolnim00)
+ * @author Samuel Vajda (xvajdas00)
  * @brief Code generator for Ifjcode25 from Abstract Syntax Tree
  * @version 0.1
  * @date 2025-10-29
@@ -13,7 +14,89 @@
 
 #include <string.h>
 
+#include <stdio.h>
+
 #include "utils.h"
+
+#include "error.h"
+
+/**
+ * @brief Initialize code generator
+ */
+CodeGenerator* codegenInit(void)
+{
+    CodeGenerator* gen = malloc(sizeof(CodeGenerator));
+    if (!gen)
+    {
+        errorExit(INTERNAL_ERROR, "Failed to allocate CodeGenerator", 0, NULL);
+    }
+    
+    gen->labelCounter = 0;
+    gen->tempVarCounter = 0;
+    gen->inFunction = false;
+    gen->currentFunction = NULL;
+    
+    return gen;
+}
+
+/**
+ * @brief Dispose code generator
+ */
+void codegenDispose(CodeGenerator* gen)
+{
+    if (gen)
+    {
+        free(gen);
+    }
+}
+
+/**
+ * @brief Generate unique label
+ * E.g. Base = "if" -> "if_0", "if_1"...
+ * @param gen Pointer to code generator state
+ * @param base Base for label name
+ * @return Newly allocated string with unique label (caller must free)
+ */
+char* genUniqueLabel(CodeGenerator *gen, const char *base)
+{
+    char* label = malloc(64);
+    if (!label)
+    {
+        errorExit(INTERNAL_ERROR, "Failed to allocate label", 0, NULL);
+    }
+
+    char num[16];
+    sprintf(num, "%d", gen->labelCounter++);   // conversion int → string
+
+    strcpy(label, "$");     // IFJcode25 label must start with $
+    strcat(label, base);    // add base
+    strcat(label, "_");     // add "_"
+    strcat(label, num);     // add number
+
+    return label;
+}
+
+/**
+ * @brief Generate temporary variable
+ * E.g. $$tmp0, $$tmp1 ...
+ * @param gen Pointer to code generator state
+ */
+char* genTempVar(CodeGenerator* gen)
+{
+    char* var = malloc(32);
+    if (!var)
+    {
+        errorExit(INTERNAL_ERROR, "Failed to allocate temporary variable", 0, NULL);
+    }
+    // Same algorithm as for label
+    char num[16];
+    sprintf(num, "%d", gen->tempVarCounter++);
+
+    strcpy(var, "$$tmp_");
+    strcat(var, num);
+
+    return var;
+}
 
 /**
  * @brief Start generating output code.
