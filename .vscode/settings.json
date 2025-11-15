@@ -65,7 +65,8 @@
     "editor.formatOnSave": true
   },
   "files.associations": {
-    "stdbool.h": "c"
+    "stdbool.h": "c",
+    "stdlib.h": "c"
   },
   "makefile.makefilePath": ""
 }

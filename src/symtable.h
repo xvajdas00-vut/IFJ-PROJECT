@@ -62,14 +62,22 @@ void createNewScope(HashTableLL **list);
 
 /**
  * @brief Get hash for indexing in hashtable
+ * @param name string to generate hash for
  */
 int getHash(char *name);
 /**
- * @brief Search hashtable and 
+ * @brief Search symbol in given hashtable
  * @param table hashtable to search in
  * @param name try to find symbol with this name
  */
 Symbol * searchSymbol(Symbol **table, char *name);
+
+/**
+ * @brief return symbol type of given name, returns -1 if false
+ * @param table search symbol->type in a given Hashtable
+ * @param name search symbol with given name
+ */
+int searchSymbolType(Symbol **table, char *name);
 
 /**
  * @brief create or update a value inside the table
@@ -83,6 +91,13 @@ bool insertSymbol(Symbol ** table, Symbol * symbol);
  * 
  */
 void deleteScope(Symbol **table);
+
+/**
+ * @brief Update symbol values in the 2nd parameter
+ * @param symbol new symbol values
+ * @param copyHere copy values into this pointer
+ */
+void updateSymbolValues(Symbol * symbol, Symbol * copyHere);
 
 /**
  * @brief create a new symbol on the heap
