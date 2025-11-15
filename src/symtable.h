@@ -83,6 +83,13 @@ bool insertSymbol(Symbol ** table, Symbol * symbol);
  * 
  */
 void deleteScope(Symbol **table);
+
+/**
+ * @brief create a new symbol on the heap
+ * @param symbol copy/create given symbol on the heap
+ */
+Symbol * allocateSymbol(Symbol * symbol);
+
 /**
  * @brief Delete whole linked list of hashtables
  * 

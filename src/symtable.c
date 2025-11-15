@@ -58,18 +58,44 @@ Symbol * searchSymbol(Symbol **table, char *name)
     }
     symbol = symbol->next; // hledej dál (prohledávání synonym)
   }
-  return NULL;
+  return NULL; // symbol nebyl nalezen
 }
 
-void duplicateSymbolValues(Symbol * symbol, Symbol * copyHere)
+int searchSymbolType(Symbol **table, char *name)
 {
-    
-    copyHere->name = strdup_safe(symbol->name);
+  int index = getHash(name);
+  Symbol * symbol = table[index];
+
+  while (symbol != NULL){
+    if(strcmp(symbol->name, name) == 0){
+      return symbol->type; // symbol byl nalezen
+    }
+    symbol = symbol->next; // hledej dál (prohledávání synonym)
+  }
+  return -1; // symbol nebyl nalezen
+}
+
+
+void updateSymbolValues(Symbol * symbol, Symbol * copyHere)
+{
+    // name should not be changed
+    copyHere->type = symbol->type;
     copyHere->kind = symbol->kind;
     copyHere->line_of_code = symbol->line_of_code;
     copyHere->scope = symbol->scope;
+    copyHere->num_of_params = symbol->num_of_params;
     // next is not copied
-    
+}
+
+Symbol * allocateSymbol(Symbol * symbol){
+    Symbol * newSymbol = malloc(sizeof(Symbol));
+    newSymbol->name = strdup_safe(symbol->name);
+    newSymbol->type = symbol->type;
+    newSymbol->kind = symbol->kind;
+    newSymbol->line_of_code = symbol->line_of_code;
+    newSymbol->scope = symbol->scope;
+    newSymbol->num_of_params = symbol->num_of_params;
+    return newSymbol;
 }
 
 bool insertSymbol(Symbol ** table, Symbol * symbol)
@@ -78,14 +104,13 @@ bool insertSymbol(Symbol ** table, Symbol * symbol)
   if(table == NULL || symbol->name == NULL) return false; // kontrola parametrů
 
   Symbol *found = searchSymbol(table, symbol->name);
-  if (found != NULL){ // key nalezen v tabulce
-    duplicateSymbolValues(symbol, found);
+  if (found != NULL){ // symbol nalezen v tabulce
+    updateSymbolValues(symbol, found);
     return true;
-  }else{ // daný key v tabulce není
-    found = malloc(sizeof(Symbol));
-    if(found == NULL) return false; //alokace selhala
+  }else{ // daný symbol v tabulce není
 
-    duplicateSymbolValues(symbol, found);
+    found = allocateSymbol(symbol);
+    if(found == NULL) return false; //alokace selhala
     int index = getHash(found->name);
     found->next = table[index];
 
