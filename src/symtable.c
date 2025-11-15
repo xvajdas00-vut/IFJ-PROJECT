@@ -1,3 +1,12 @@
+/**
+ * @file symtable.c
+ * @author Ondrej Prazak (xprazao00)
+ * @brief symtable for IFJcode25
+ *
+ * @copyright Copyright (c) 2025
+ *
+ */
+
 #include "symtable.h"
 
  char *strdup_safe(const char *s) {

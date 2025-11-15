@@ -1,3 +1,11 @@
+/**
+ * @file symtable.h
+ * @author Ondrej Prazak (xprazao00)
+ * @brief symtable for IFJcode25
+ *
+ * @copyright Copyright (c) 2025
+ *
+ */
 #define HT_SIZE 16
 #include <stdlib.h>
 #include <stdio.h>
