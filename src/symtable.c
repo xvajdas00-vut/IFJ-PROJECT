@@ -50,13 +50,13 @@ int getHash(char *name)
 Symbol * searchSymbol(Symbol **table, char *name)
 {
   int index = getHash(name);
-  Symbol * item = table[index];
+  Symbol * symbol = table[index];
 
-  while (item != NULL){
-    if(strcmp(item->name, name) == 0){
-      return item; // item nalezen
+  while (symbol != NULL){
+    if(strcmp(symbol->name, name) == 0){
+      return symbol; // symbol byl nalezen
     }
-    item = item->next; // hledej dál (prohledávání synonym)
+    symbol = symbol->next; // hledej dál (prohledávání synonym)
   }
   return NULL;
 }
@@ -148,3 +148,4 @@ Symbol * searchSymbolInAllScopes(HashTableLL **list, char * name){
     return NULL;
 
 }
+
