@@ -27,6 +27,7 @@ void codeGeneratorInit(CodeGenerator *codeGen)
     codeGen->inFunction = false;
     codeGen->labelCounter = 0;
     codeGen->tempVarCounter = 0;
+    codeGen->indent = 0;
 }
 
 /**
@@ -253,7 +254,72 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
  * @param node Pointer to the AST node representing a literal value (int, float, string, bool,
  * etc.).
  */
-void gen_literal(AstNode *node, CodeGenerator *codeGen);
+void gen_literal(AstNode *node, CodeGenerator *codeGen)
+{
+    if (node == NULL) return;
+    
+    switch (node->token.type)
+    {
+        case INT_LITERAL:
+            emitLine("PUSHS int@%lld", node->token.value->intVal);
+            break;
+            
+        case FLOAT_LITERAL:
+            emitLine("PUSHS float@%a", node->token.value->floatVal);
+            break;
+            
+        case STRING_LITERAL:
+        case MULTILINE_STRING_LITERAL:
+        {
+            char* str = node->token.value->stringVal;
+            unsigned int len = strlen(str);
+            
+            // (worst case: každý znak = 4 znaky escaped)
+            char* buffer = malloc(len * 4 + 1);
+            if (!buffer)
+            {
+                errorExit(INTERNAL_ERROR, "Failed to allocate buffer for string", 0, NULL);
+            }
+            
+            unsigned int pos = 0;
+            for (unsigned int i = 0; str[i] != '\0'; i++)
+            {
+                unsigned char c = (unsigned char)str[i];
+                
+                // Znaky <= 32, 35 (#), 92 (\) musia byť escaped
+                if (c <= 32 || c == 35 || c == 92)
+                {
+                    pos += sprintf(&buffer[pos], "\\%03d", c);
+                }
+                else
+                {
+                    buffer[pos++] = c;
+                }
+            }
+            buffer[pos] = '\0';
+            
+            emitLine("PUSHS string@%s", buffer);
+            
+            free(buffer);
+            break;
+        }
+            
+        case KW_VAL_NULL:
+            emitLine("PUSHS nil@nil");
+            break;
+            
+        case KW_VAL_TRUE:
+            emitLine("PUSHS bool@true");
+            break;
+            
+        case KW_VAL_FALSE:
+            emitLine("PUSHS bool@false");
+            break;
+            
+        default:
+            break;
+    }
+}
 
 /**
  * @brief Generates code for a type node (AST_TYPE).
@@ -265,7 +331,20 @@ void gen_type(AstNode *node, CodeGenerator *codeGen);
  * @brief Generates code for an identifier node (AST_IDENTIFIER).
  * @param node Pointer to the AST node representing an identifier (variable, function, etc.).
  */
-void gen_identifier(AstNode *node, CodeGenerator *codeGen);
+void gen_identifier(AstNode *node, CodeGenerator *codeGen)
+{
+    if (node == NULL) return;
+    
+    if (node->token.type == GLOBAL_IDENTIFIER)
+    {
+        emitLine("PUSHS GF@%s", node->token.value->stringVal);
+    }
+    else
+    {
+        emitLine("PUSHS LF@%s$%d", node->token.value->stringVal, 
+                 codeGen->frameDepth);
+    }
+}
 
 /**
  * @brief Generates code for a function setter node (AST_FUN_SET).
@@ -289,7 +368,36 @@ void gen_fun_call(AstNode *node, CodeGenerator *codeGen);
  * @brief Generates code for an if statement node (AST_IF_STMT).
  * @param node Pointer to the AST node representing an if statement.
  */
-void gen_if_stmt(AstNode *node, CodeGenerator *codeGen);
+void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
+{
+    if (node == NULL) return;
+    
+    AstBin* data = (AstBin*)node->data;
+    
+    char* labelEnd = genUniqueLabel(codeGen, "if_end");
+    
+    emitIndent(codeGen->indent);
+    emitLine("# If statement");
+    
+    gen_node(data->left, codeGen);
+    
+    // Skoč na koniec ak je podmienka false (nil)
+    emitIndent(codeGen->indent);
+    emitLine("POPS GF@$$cond_temp");
+    emitIndent(codeGen->indent);
+    emitLine("JUMPIFEQ %s GF@$$cond_temp nil@nil", labelEnd);
+    
+    // Telo if
+    codeGen->indent++;
+    gen_node(data->right, codeGen);
+    codeGen->indent--;
+    
+    // Label konca
+    emitIndent(codeGen->indent);
+    emitLine("LABEL %s", labelEnd);
+    
+    free(labelEnd);
+}
 
 /**
  * @brief Generates code for an if-else statement node (AST_IF_ELSE_STMT).
@@ -335,7 +443,70 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for an operator node (AST_OPERATOR).
  * @param node Pointer to the AST node representing an operator (+, -, *, /, <, >, etc.).
  */
-void gen_operator(AstNode *node, CodeGenerator *codeGen);
+void gen_operator(AstNode *node, CodeGenerator *codeGen)
+{
+    if (node == NULL) return;
+    
+    AstBin* data = (AstBin*)node->data;
+    
+    // Vyhodnoť ľavý operand (výsledok na zásobník)
+    gen_node(data->left, codeGen);
+    
+    // Vyhodnoť pravý operand (výsledok na zásobník)
+    gen_node(data->right, codeGen);
+    
+    // Aplikuj operátor
+    switch (node->token.type)
+    {
+        case PLUS:
+            emitLine("ADDS");
+            break;
+        case MINUS:
+            emitLine("SUBS");
+            break;
+        case MULTIPLY:
+            emitLine("MULS");
+            break;
+        case DIVIDE:
+            emitLine("DIVS");
+            break;
+            
+        case IS_SMALLER:
+            emitLine("LTS");
+            break;
+        case IS_BIGGER:
+            emitLine("GTS");
+            break;
+        case IS_EQUAL:
+            emitLine("EQS");
+            break;
+        case IS_NOT_EQUAL:
+            emitLine("EQS");
+            emitLine("NOTS");
+            break;
+        case IS_SMALLER_OR_EQUAL:
+            // a <= b  je  NOT(a > b)
+            emitLine("GTS");
+            emitLine("NOTS");
+            break;
+        case IS_BIGGER_OR_EQUAL:
+            // a >= b  je  NOT(a < b)
+            emitLine("LTS");
+            emitLine("NOTS");
+            break;
+            
+        case LOGICAL_AND:
+            emitLine("ANDS");
+            break;
+        case LOGICAL_OR:
+            emitLine("ORS");
+            break;
+            
+        default:
+            errorExit(INTERNAL_ERROR, "Unknown operator in codegen", 
+                     node->token.line, NULL);
+    }
+}
 
 void gen_node_children(AstNode *node, CodeGenerator *codeGen)
 {
