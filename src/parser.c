@@ -637,6 +637,8 @@ AstNode* parseFunCall(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
+    Token funcIdentifierToken = parser->current;  // Potřebuji si někam uložit název funkce
+
     parserAdvance(parser);
     printToken(&parser->current);
     if (!parserValidate(parser, LPAR))
@@ -644,6 +646,7 @@ AstNode* parseFunCall(Parser* parser)
                   parser->current.line, &parser->current);
 
     AstNode* node = astCreateNode(AST_FUN_CALL);
+    node->token = funcIdentifierToken;  // Předat token pro uzel FUNCALL
     AstBin* data = node->data;
     data->right = parseParams(parser);
 

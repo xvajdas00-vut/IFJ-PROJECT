@@ -75,7 +75,7 @@ void gen_return(AstNode *node, CodeGenerator *codeGen);
  * etc.).
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_literal(AstNode *node, CodeGenerator *codeGen);
+void gen_literal(AstNode *node);
 
 /**
  * @brief Generates code for a type node (AST_TYPE).
