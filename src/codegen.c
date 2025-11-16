@@ -178,7 +178,27 @@ void gen_var_dec(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a variable assignment node (AST_VAR_ASSIGN).
  * @param node Pointer to the AST node representing a variable assignment.
  */
-void gen_var_assign(AstNode *node, CodeGenerator *codeGen);
+void gen_var_assign(AstNode *node, CodeGenerator *codeGen)
+{
+    if (node == NULL) return;
+
+    AstBin* data = (AstBin*)node->data;
+    AstNode* left = data->left;   // Identifier
+    AstNode* right = data->right; // Expression
+    
+    // Najprv vyhodnoť výraz (výsledok bude na zásobníku)
+    gen_node(right, codeGen);
+    
+    if (left->token.type == GLOBAL_IDENTIFIER)
+    {
+        emitLine("POPS GF@%s", left->token.value->stringVal);
+    }
+    else
+    {
+        emitLine("POPS LF@%s$%d", left->token.value->stringVal, 
+                 codeGen->frameDepth);
+    }
+}
 
 /**
  * @brief Generates code for a function declaration node (AST_FUN_DEC).

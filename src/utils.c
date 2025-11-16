@@ -361,6 +361,10 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
     if (children) free(children);
 }
 
+/* ------------------------------------------ */
+/* Helper print functions for codegen         */
+/* ------------------------------------------ */
+
 void emit(const char* fmt, ...)
 {
     va_list args;
