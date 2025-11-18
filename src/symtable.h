@@ -6,22 +6,17 @@
  * @copyright Copyright (c) 2025
  *
  */
-#define HT_SIZE 16
-#include <stdlib.h>
+
+
+#define HT_SIZE 32
+
 #include <stdio.h>
-#include <stdbool.h>
+#include <string.h>
+#include <stdlib.h>
 
-typedef struct Symbol{
-    char * name;
-    TypeKind type;
-    SymbolKind kind;
-    int scope; // for debug?
-    int line_of_code; // for debug? - tell the user which line the error is
-    int num_of_params; // for functions
-    Symbol * next; // used for hashTable
-}Symbol;
+extern struct Symbol* const TOMBSTONE;
 
-typedef enum{
+typedef enum {
     TYPE_STRING,
     TYPE_INT,
     TYPE_FLOAT,
@@ -32,97 +27,140 @@ typedef enum{
     TYPE_VOID,
 } TypeKind;
 
-typedef enum{
+typedef enum {
     SYM_VAR,
     SYM_PARAM,
     SYM_FUNC,
     SYM_CLASS,
     SYM_CONST,
-}SymbolKind;
+} SymbolKind;
 
-typedef struct HashTableLL HashTableLL;
-typedef struct {
-    Symbol * table[HT_SIZE];            // vlastní hash tabulka
-    HashTableLL *prev;     // ukazatel na vyšší scope
-    HashTableLL *next;     // ukazatel na další nižší scope
-} HashTableLL;
+typedef struct Symbol
+{
+    char *name;
+    TypeKind type;
+    SymbolKind kind;
+    int scope;
+    int lineOfCode;
+    int numOfParams;
+} Symbol;
+
+typedef struct HashTable
+{
+    Symbol **table;
+    int size;
+    int currentSize;
+    int currentScopeID;
+} HashTable;
 
 /**
- * @brief create copy of a give string
- * @param s copy and allocate given string 
+ * @brief Creates (Hashtable *) of size
  * 
+ * @param size size of table 
+ * @return HashTable* 
  */
-char *strdup_safe(const char *s);
+HashTable *createSymTable(int size);
 
 /**
- * @brief Copy first parameter into second parameter
- * @param symbol copy this symbol
- * @param copyHere copy into this symbol
- */
-void duplicateSymbolValues(Symbol * symbol, Symbol * copyHere);
-
-/** 
- *
- * @brief Initialize the hashtable linked list or insert hashtable to the end of linked list
- * @param list - linked list of hashtables
-*/
-void createNewScope(HashTableLL **list);
-
-/**
- * @brief Get hash for indexing in hashtable
- * @param name string to generate hash for
- */
-int getHash(char *name);
-/**
- * @brief Search symbol in given hashtable
- * @param table hashtable to search in
- * @param name try to find symbol with this name
- */
-Symbol * searchSymbol(Symbol **table, char *name);
-
-/**
- * @brief return symbol type of given name, returns -1 if false
- * @param table search symbol->type in a given Hashtable
- * @param name search symbol with given name
- */
-int searchSymbolType(Symbol **table, char *name);
-
-/**
- * @brief create or update a value inside the table
- * @param table hashtable to search in
- * @param symbol create/update the symbol with given name
- */
-bool insertSymbol(Symbol ** table, Symbol * symbol);
-/**
- * @brief delete/free hashtable
- * @param table - hashtable
+ * @brief Doubles capacity of Hashtable
  * 
+ * @param ht hashtable
+ * @return int 
  */
-void deleteScope(Symbol **table);
+int symtableDoubleCapacity(HashTable *ht);
 
 /**
- * @brief Update symbol values in the 2nd parameter
- * @param symbol new symbol values
- * @param copyHere copy values into this pointer
- */
-void updateSymbolValues(Symbol * symbol, Symbol * copyHere);
-
-/**
- * @brief create a new symbol on the heap
- * @param symbol copy/create given symbol on the heap
- */
-Symbol * allocateSymbol(Symbol * symbol);
-
-/**
- * @brief Delete whole linked list of hashtables
+ * @brief Get hash for a given string
  * 
+ * @param str receive hash for this string
+ * @param size Specifies modulo of hash
+ * @return int 
  */
-void deleteAllScopes(HashTableLL **list);
+int getHash(char *str, int size);
 
 /**
- * @brief Search from the last scope to the top
- * @param list linked list of hashtables
- * @param symbol find symbol of this name
+ * @brief Insert/Update given symbol
+ * 
+ * @param ht hashtable
+ * @param sym symbol to Insert/Update
+ * @return int 
  */
-Symbol * searchSymbolInAllScopes(HashTableLL **list, char * name);
+int symtableInsertSymbol(HashTable *ht, Symbol *sym);
 
+/**
+ * @brief Delete and Unallocate given hashtable
+ * 
+ * @param ht hashtable
+ * @return int 
+ */
+int symtableDeleteTable(HashTable *ht);
+
+/**
+ * @brief Delete and Unallocate given symbol
+ * 
+ * @param ht hashtable
+ * @param name Delete symbol with this name
+ * @return int 
+ */
+int symtableDeleteSymbol(HashTable *ht, char *name);
+
+/**
+ * @brief Update Symbol values
+ * 
+ * @param dest input new values here
+ * @param src get new values from here 
+ */
+void updateSymbol(Symbol *dest, Symbol *src);
+
+/**
+ * @brief Update Symbol->kind
+ * 
+ * @param dest input new value here
+ * @param kind new Kind
+ */
+void updateSymbolKind(Symbol *dest, TypeKind kind);
+
+/**
+ * @brief Update Symbol->type
+ * 
+ * @param dest input new value here
+ * @param type new type
+ */
+void updateSymbolType(Symbol *dest, TypeKind type);
+
+/**
+ * @brief Update Symbol->num_of_params
+ * 
+ * @param dest input new value here
+ * @param numOfParams new nums_of_params
+ */
+void updateSymbolParamsCount(Symbol *dest, int numOfParams);
+
+/**
+ * @brief Update Symbol->lineOfCode
+ * 
+ * @param dest input new value here
+ * @param lineOfCode new lineOfCode
+ */
+void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
+
+/**
+ * @brief Creates a new Symbol
+ * 
+ * @param name Symbol->name
+ * @param type Symbol->type
+ * @param kind Symbol->kind
+ * @param scope Symbol->scope
+ * @param lineOfCode Symbol->lineOfCode
+ * @param numOfParams Symbol->numOfParams
+ * @return Symbol* 
+ */
+Symbol *createSymbol(char *name, TypeKind type, SymbolKind kind, int scope,
+    int lineOfCode, int numOfParams);
+
+/**
+ * @brief Delete and Unallocate given symbol
+ * 
+ * @param symbol Delete this symbol
+ */
+void freeSymbol(Symbol *symbol);
