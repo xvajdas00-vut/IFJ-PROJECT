@@ -8,13 +8,14 @@
  */
 
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 
-extern struct Symbol* const TOMBSTONE;
+extern struct Symbol *const TOMBSTONE;
 
 
-typedef enum {
+typedef enum
+{
     SYM_VAR,
     SYM_PARAM,
     SYM_FUNC,
@@ -51,66 +52,66 @@ typedef struct HashTable
 
 /**
  * @brief Creates (Hashtable *) of size
- * 
- * @param size size of table 
- * @return HashTable* 
+ *
+ * @param size size of table
+ * @return HashTable*
  */
 HashTable *createSymTable(int size);
 
 /**
  * @brief Doubles capacity of Hashtable
- * 
+ *
  * @param ht hashtable
- * @return int 
+ * @return int
  */
 int symtableDoubleCapacity(HashTable *ht);
 
 /**
  * @brief Get hash for a given string
- * 
+ *
  * @param str receive hash for this string
  * @param size Specifies modulo of hash
- * @return int 
+ * @return int
  */
 int getHash(char *str, int size);
 
 /**
  * @brief Insert/Update given symbol
- * 
+ *
  * @param ht hashtable
  * @param sym symbol to Insert/Update
- * @return int 
+ * @return int
  */
 int symtableInsertSymbol(HashTable *ht, Symbol *sym);
 
 /**
  * @brief Delete and Unallocate given hashtable
- * 
+ *
  * @param ht hashtable
- * @return int 
+ * @return int
  */
 int symtableDeleteTable(HashTable *ht);
 
 /**
  * @brief Delete and Unallocate given symbol
- * 
+ *
  * @param ht hashtable
  * @param name Delete symbol with this name
- * @return int 
+ * @return int
  */
 int symtableDeleteSymbol(HashTable *ht, char *name);
 
 /**
  * @brief Update Symbol values
- * 
+ *
  * @param dest input new values here
- * @param src get new values from here 
+ * @param src get new values from here
  */
 void updateSymbol(Symbol *dest, Symbol *src);
 
 /**
  * @brief Update Symbol->kind
- * 
+ *
  * @param dest input new value here
  * @param kind new Kind
  */
@@ -118,7 +119,7 @@ void updateSymbolKind(Symbol *dest, ExprType kind);
 
 /**
  * @brief Update Symbol->type
- * 
+ *
  * @param dest input new value here
  * @param type new type
  */
@@ -126,7 +127,7 @@ void updateSymbolType(Symbol *dest, ExprType type);
 
 /**
  * @brief Update Symbol->num_of_params
- * 
+ *
  * @param dest input new value here
  * @param numOfParams new nums_of_params
  */
@@ -134,7 +135,7 @@ void updateSymbolParamsCount(Symbol *dest, int numOfParams);
 
 /**
  * @brief Update Symbol->lineOfCode
- * 
+ *
  * @param dest input new value here
  * @param lineOfCode new lineOfCode
  */
@@ -142,21 +143,21 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
 
 /**
  * @brief Creates a new Symbol
- * 
+ *
  * @param name Symbol->name
  * @param type Symbol->type
  * @param kind Symbol->kind
  * @param scope Symbol->scope
  * @param lineOfCode Symbol->lineOfCode
  * @param numOfParams Symbol->numOfParams
- * @return Symbol* 
+ * @return Symbol*
  */
 Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
     int lineOfCode, int numOfParams);
 
 /**
  * @brief Delete and Unallocate given symbol
- * 
+ *
  * @param symbol Delete this symbol
  */
 void freeSymbol(Symbol *symbol);

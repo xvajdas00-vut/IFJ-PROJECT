@@ -7,16 +7,17 @@
  *
  */
 
+#include "symtable.h"
 
-#include "Symtable.h"
+#include "utils.h"
 
-struct Symbol* const TOMBSTONE = (struct Symbol*)1;
+struct Symbol *const TOMBSTONE = (struct Symbol *)1;
 
 /**
  * @brief Creates (Hashtable *) of size
- * 
- * @param size size of table 
- * @return HashTable* 
+ *
+ * @param size size of table
+ * @return HashTable*
  */
 HashTable *createSymTable(int size)
 {
@@ -42,9 +43,9 @@ HashTable *createSymTable(int size)
 
 /**
  * @brief Doubles capacity of Hashtable
- * 
+ *
  * @param ht hashtable
- * @return int 
+ * @return int
  */
 int symtableDoubleCapacity(HashTable *ht)
 {
@@ -61,7 +62,7 @@ int symtableDoubleCapacity(HashTable *ht)
     for (int i = 0; i < ht->size; i++)
     {
         Symbol *sym = ht->table[i];
-        if (sym != NULL && sym != TOMBSTONE) // rehash valid symbols
+        if (sym != NULL && sym != TOMBSTONE)  // rehash valid symbols
         {
             unsigned int index = getHash(sym->name, newSize);
 
@@ -83,10 +84,10 @@ int symtableDoubleCapacity(HashTable *ht)
 
 /**
  * @brief Get hash for a given string
- * 
+ *
  * @param str receive hash for this string
  * @param size Specifies modulo of hash
- * @return int 
+ * @return int
  */
 int getHash(char *str, int size)
 {
@@ -94,7 +95,7 @@ int getHash(char *str, int size)
     char c;
     while ((c = *str++))
     {
-        hash = ((hash << 5) + hash) + c; // hash * 33 + c
+        hash = ((hash << 5) + hash) + c;  // hash * 33 + c
     }
 
     return (unsigned int)(hash % size);
@@ -102,10 +103,10 @@ int getHash(char *str, int size)
 
 /**
  * @brief Insert/Update given symbol
- * 
+ *
  * @param ht hashtable
  * @param sym symbol to Insert/Update
- * @return int 
+ * @return int
  */
 int symtableInsertSymbol(HashTable *ht, Symbol *sym)
 {
@@ -128,14 +129,14 @@ int symtableInsertSymbol(HashTable *ht, Symbol *sym)
     {
         unsigned int try = (index + i) % ht->size;
 
-        if (ht->table[try] == NULL || ht->table[try] == TOMBSTONE) // insert
+        if (ht->table[try] == NULL || ht->table[try] == TOMBSTONE)  // insert
         {
             ht->table[try] = sym;
             ht->currentSize++;
             return 0;
         }
 
-        if (strcmp(ht->table[try]->name, sym->name) == 0) // update
+        if (strcmp(ht->table[try]->name, sym->name) == 0)  // update
         {
             updateSymbol(ht->table[try], sym);
             return 0;
@@ -147,9 +148,9 @@ int symtableInsertSymbol(HashTable *ht, Symbol *sym)
 
 /**
  * @brief Delete and Unallocate given hashtable
- * 
+ *
  * @param ht hashtable
- * @return int 
+ * @return int
  */
 int symtableDeleteTable(HashTable *ht)
 {
@@ -160,7 +161,7 @@ int symtableDeleteTable(HashTable *ht)
 
     for (int i = 0; i < ht->size; i++)
     {
-        if (ht->table[i] != NULL && ht->table[i] != TOMBSTONE) // free valid pointers
+        if (ht->table[i] != NULL && ht->table[i] != TOMBSTONE)  // free valid pointers
         {
             freeSymbol(ht->table[i]);
         }
@@ -174,10 +175,10 @@ int symtableDeleteTable(HashTable *ht)
 
 /**
  * @brief Delete and Unallocate given symbol
- * 
+ *
  * @param ht hashtable
  * @param name Delete symbol with this name
- * @return int 
+ * @return int
  */
 int symtableDeleteSymbol(HashTable *ht, char *name)
 {
@@ -192,17 +193,17 @@ int symtableDeleteSymbol(HashTable *ht, char *name)
     {
         unsigned int try = (index + i) % ht->size;
 
-        if (ht->table[try] == NULL) // not found
+        if (ht->table[try] == NULL)  // not found
         {
             return 1;
         }
 
-        if (ht->table[try] == TOMBSTONE) // can be found deeper
+        if (ht->table[try] == TOMBSTONE)  // can be found deeper
         {
             continue;
         }
 
-        if (strcmp(ht->table[try]->name, name) == 0) // found
+        if (strcmp(ht->table[try]->name, name) == 0)  // found
         {
             freeSymbol(ht->table[try]);
             ht->table[try] = TOMBSTONE;
@@ -216,7 +217,7 @@ int symtableDeleteSymbol(HashTable *ht, char *name)
 
 /**
  * @brief Update Symbol values
- * 
+ *
  * @param dest input new values here
  * @param source get new values from here
  */
@@ -234,7 +235,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
 
 /**
  * @brief Update Symbol->kind
- * 
+ *
  * @param dest input new value here
  * @param kind new Kind
  */
@@ -248,7 +249,7 @@ void updateSymbolKind(Symbol *dest, SymbolKind kind)
 
 /**
  * @brief Update Symbol->type
- * 
+ *
  * @param dest input new value here
  * @param type new type
  */
@@ -262,7 +263,7 @@ void updateSymbolType(Symbol *dest, ExprType type)
 
 /**
  * @brief Update Symbol->num_of_params
- * 
+ *
  * @param dest input new value here
  * @param numOfParams new nums_of_params
  */
@@ -276,7 +277,7 @@ void updateSymbolParamsCount(Symbol *dest, int numOfParams)
 
 /**
  * @brief Update Symbol->line_of_code
- * 
+ *
  * @param dest input new value here
  * @param lineOfCode new lineOfCode
  */
@@ -290,14 +291,14 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode)
 
 /**
  * @brief Creates a new Symbol
- * 
- * @param name 
- * @param type 
- * @param kind 
- * @param scope 
- * @param lineOfCode 
- * @param numOfParams 
- * @return Symbol* 
+ *
+ * @param name
+ * @param type
+ * @param kind
+ * @param scope
+ * @param lineOfCode
+ * @param numOfParams
+ * @return Symbol*
  */
 Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
     int lineOfCode, int numOfParams)
@@ -321,7 +322,7 @@ Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
 
 /**
  * @brief Delete and Unallocate given symbol
- * 
+ *
  * @param symbol Delete this symbol
  */
 void freeSymbol(Symbol *symbol)
