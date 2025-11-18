@@ -1,11 +1,19 @@
 import "ifj25" for Ifj
+
 class Program {
-    var xx
+    var __xx
     var a
-    xx = a
-    while(a)
-    {
+
+    static main(x, y) {
         var a
-        a=5
+        a = x * 30 + y / __x
+        return a
+    }
+
+    static main() {
+        var a
+        a = 1
+        __xx = main(a, 5)
+        Ifj.write(__xx)
     }
 }

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "codegen.h"
 #include "error.h"
 #include "symtable.h"
 #include "parser.h"
@@ -64,6 +65,7 @@ int main(int argc, char const* argv[])
         if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
 
         initScanner(scanner, source);
+        // readPrologue(scanner);
         Parser* parser = parserInit(scanner);
 
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)
@@ -81,7 +83,7 @@ int main(int argc, char const* argv[])
             }
             free(token);
         }
-        if (strcmp(argv[argc - 2], "--test-parser") == 0)
+        else if (strcmp(argv[argc - 2], "--test-parser") == 0)
         {
             readPrologue(scanner);
             if (!scanner->prologueRead)
@@ -92,9 +94,25 @@ int main(int argc, char const* argv[])
             printASTTree(parser->root, 0, 1, prefix);
             astDispose(parser->root);
         }
-        free(scanner);
-        free(parser);
-        fclose(source);
+        else if (strcmp(argv[argc - 2], "--test-codegen") == 0)
+        {
+            Token* token = malloc(sizeof(Token));
+            if (!token)
+                errorExit(INTERNAL_ERROR, "Internal error, unable to allocate space for token", 0,
+                          NULL);
+
+            readPrologue(scanner);
+            if (!scanner->prologueRead)
+                errorExit(SYNTAX_ERROR,
+                          "Invalid syntax, expected 'import \"ifj25\" from Ifj' at first line. ", 0,
+                          NULL);
+            parseProgram(parser);
+            printASTTree(parser->root, 0, 1, prefix);
+
+            generate(parser->root);
+
+            astDispose(parser->root);
+        }
     }
 
     else

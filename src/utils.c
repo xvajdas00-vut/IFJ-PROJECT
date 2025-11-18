@@ -10,6 +10,7 @@
  *
  */
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -413,4 +414,31 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
     }
 
     if (children) free(children);
+}
+
+/* ------------------------------------------ */
+/* Helper print functions for codegen         */
+/* ------------------------------------------ */
+
+void emit(const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+}
+
+void emitIndent(int indent)
+{
+    for (int i = 0; i < indent; i++) printf("    ");  // 4 mezery
+}
+
+void emitLine(const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf("\n");
 }

@@ -45,7 +45,7 @@ typedef struct ListItem
 } ListItem;
 
 /**
- * @brief List for saving nodes as AST childrenn in certain node types
+ * @brief List for saving nodes as AST children in certain node types
  *
  */
 typedef struct

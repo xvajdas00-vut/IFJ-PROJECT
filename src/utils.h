@@ -14,6 +14,7 @@
 
 #define ASTSTACK_MAX 100
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -24,6 +25,10 @@ const char* tokenTypeStr(TokenType type);
 void printTokenValue(Token* token);
 void printToken(Token* token);
 void printASTTree(AstNode* node, int level, int isLast, int* prefix);
-char* myStrdup(const char* str);
+const char* astNodeTypeName(AstNodeType type);
+
+void emitIndent(int indent);
+void emit(const char* fmt, ...);
+void emitLine(const char* fmt, ...);
 
 #endif  // UTILS_H

@@ -753,13 +753,17 @@ AstNode* parseFunCall(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
-    AstNode* node = astCreateNode(AST_FUN_CALL);
-    tokenDeepCopy(&parser->current, &node->token);
+    Token funcIdentifierToken = parser->current;  // Potřebuji si někam uložit název funkce
 
     parserAdvance(parser);
     if (!parserValidate(parser, LPAR))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '(' after identifier",
                   parser->current.line, &parser->current);
+
+    AstNode* node = astCreateNode(AST_FUN_CALL);
+    node->token = funcIdentifierToken;  // Předat token pro uzel FUNCALL
+    AstBin* data = node->data;
+    data->right = parseParams(parser);
 
     printf("\n FUNCALL SECOND PART\n");
     AstBin* children = node->children;
