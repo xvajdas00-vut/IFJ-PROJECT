@@ -13,6 +13,90 @@
 
 struct Symbol *const TOMBSTONE = (struct Symbol *)1;
 
+SymTableStack *createSymTableStack(int initial_capacity)
+{
+    SymTableStack *stack = malloc(sizeof(SymTableStack));
+    if (!stack)
+    {
+        fprintf(stderr, "Allocation error\n");
+        exit(1);
+    }
+
+    stack->tables = malloc(sizeof(HashTable *) * initial_capacity);
+    if (!stack->tables)
+    {
+        free(stack);
+        fprintf(stderr, "Allocation error\n");
+        exit(1);
+    }
+
+    stack->capacity = initial_capacity;
+    stack->top = -1;
+    return stack;
+}
+
+void pushSymTable(SymTableStack *stack, HashTable *ht)
+{
+    if (stack->top + 1 >= stack->capacity)
+    {
+        int new_capacity = stack->capacity * 2;
+        HashTable **new_tables = realloc(stack->tables, sizeof(HashTable *) * new_capacity);
+        if (!new_tables)
+        {
+            fprintf(stderr, "Allocation error\n");
+            exit(1);
+        }
+        stack->tables = new_tables;
+        stack->capacity = new_capacity;
+    }
+    stack->tables[++stack->top] = ht;
+}
+
+HashTable *popSymTable(SymTableStack *stack)
+{
+    if (stack->top < 0)
+    {
+        return NULL;
+    }
+    return stack->tables[stack->top--];
+}
+
+HashTable *getSymTableAt(SymTableStack *stack, int index)
+{
+    if (index < 0 || index > stack->top)
+    {
+        return NULL;
+    }
+    return stack->tables[index];
+}
+
+void freeSymTableStack(SymTableStack *stack)
+{
+    if (!stack) return;
+
+    // for (int i = 0; i <= stack->top; i++) {
+    //     if (stack->tables[i] != NULL) {
+    //         symtableDeleteTable(stack->tables[i]);
+    //     }
+    // }
+
+    free(stack->tables);
+    free(stack);
+}
+
+Symbol *searchSymbolInSymTableStack(SymTableStack *stack, char *name)
+{
+    for (int i = stack->top; i > -1; i--)
+    {
+        Symbol *sym = searchSymbolInSymTableStack(stack->tables[i], name);
+        if (sym != NULL)
+        {
+            return sym;
+        }
+    }
+    return NULL;
+}
+
 /**
  * @brief Creates (Hashtable *) of size
  *
@@ -146,6 +230,40 @@ int symtableInsertSymbol(HashTable *ht, Symbol *sym)
     return -1;
 }
 
+Symbol *searchSymbolInTable(HashTable *ht, char *name)
+{
+    if (ht == NULL || name == NULL)
+    {
+        return NULL;
+    }
+
+    unsigned int index = getHash(name, ht->size);
+
+    for (int i = 0; i < ht->size; i++)
+    {
+        unsigned int try = (index + i) % ht->size;
+
+        if (ht->table[try] == NULL)
+        {
+            return NULL;
+        }
+
+        if (ht->table[try] == TOMBSTONE)
+        {
+            // Může být dále v tabulce
+            continue;
+        }
+
+        if (strcmp(ht->table[try]->name, name) == 0)
+        {
+            return ht->table[try];
+        }
+    }
+
+    // symbol nenalezen
+    return NULL;
+}
+
 /**
  * @brief Delete and Unallocate given hashtable
  *
@@ -226,24 +344,9 @@ void updateSymbol(Symbol *dest, Symbol *source)
     if (dest != NULL && source != NULL)
     {
         dest->kind = source->kind;
-        dest->lineOfCode = source->lineOfCode;
         dest->numOfParams = source->numOfParams;
         dest->scopeID = source->scopeID;
         dest->expressionType = source->expressionType;
-    }
-}
-
-/**
- * @brief Update Symbol->kind
- *
- * @param dest input new value here
- * @param kind new Kind
- */
-void updateSymbolKind(Symbol *dest, ExprType type)
-{
-    if (dest != NULL)
-    {
-        dest->expressionType = type;
     }
 }
 
@@ -258,34 +361,6 @@ void updateSymbolType(Symbol *dest, ExprType type)
     if (dest != NULL)
     {
         dest->expressionType = type;
-    }
-}
-
-/**
- * @brief Update Symbol->num_of_params
- *
- * @param dest input new value here
- * @param numOfParams new nums_of_params
- */
-void updateSymbolParamsCount(Symbol *dest, int numOfParams)
-{
-    if (dest != NULL)
-    {
-        dest->numOfParams = numOfParams;
-    }
-}
-
-/**
- * @brief Update Symbol->line_of_code
- *
- * @param dest input new value here
- * @param lineOfCode new lineOfCode
- */
-void updateSymbolLineOfCode(Symbol *dest, int lineOfCode)
-{
-    if (dest != NULL)
-    {
-        dest->lineOfCode = lineOfCode;
     }
 }
 
@@ -330,7 +405,6 @@ Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scopeID, in
     new->expressionType = type;
     new->kind = kind;
     new->scopeID = scopeID;
-    new->lineOfCode = lineOfCode;
     new->numOfParams = numOfParams;
 
     return new;

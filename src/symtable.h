@@ -29,7 +29,6 @@ typedef struct Symbol
     SymbolKind kind;
     ExprType expressionType;
     int scopeID;
-    int lineOfCode;
     int numOfParams;
 } Symbol;
 
@@ -40,6 +39,40 @@ typedef struct HashTable
     int currentSize;
     int currentScopeID;
 } HashTable;
+
+typedef struct SymTableStack {
+    HashTable **tables;
+    int capacity;
+    int top;
+} SymTableStack;
+/**
+ * @brief Create Symtable Stack
+ * @param initial_capacity set table count capacity
+ * 
+ */
+SymTableStack *createSymTableStack(int initial_capacity);
+/**
+ *  @brief Push hashtable/symtable on top of symtableStack
+ *  @param stack stack to insert to
+ *  @param ht table to insert
+ */
+void pushSymTable(SymTableStack *stack, HashTable *ht);
+/**
+ * @brief Deletes top of stack
+ * @param stack
+ */
+HashTable* popSymTable(SymTableStack *stack);
+/**
+ * @brief returns symtable at specified index(scope depth)
+ * @param stack 
+ * @param index
+ */
+HashTable* getSymTableAt(SymTableStack *stack, int index);
+/**
+ * @brief Unallocate SymTableStack structure
+ * @param stack  
+ */
+void freeSymTableStack(SymTableStack *stack);
 
 /**
  * @brief Creates (Hashtable *) of size
@@ -100,13 +133,7 @@ int symtableDeleteSymbol(HashTable *ht, char *name);
  */
 void updateSymbol(Symbol *dest, Symbol *src);
 
-/**
- * @brief Update Symbol->kind
- *
- * @param dest input new value here
- * @param kind new Kind
- */
-void updateSymbolKind(Symbol *dest, ExprType kind);
+
 
 /**
  * @brief Update Symbol->type
@@ -152,3 +179,10 @@ Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope, int 
  * @param symbol Delete this symbol
  */
 void freeSymbol(Symbol *symbol);
+
+/**
+ * @brief 
+ * @param ht search this table
+ * @param name find item with this name
+ */
+Symbol *searchSymbolInTable(HashTable *ht, char *name);
