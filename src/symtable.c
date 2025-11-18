@@ -228,7 +228,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
         dest->kind = source->kind;
         dest->lineOfCode = source->lineOfCode;
         dest->numOfParams = source->numOfParams;
-        dest->scope = source->scope;
+        dest->scopeID = source->scopeID;
         dest->expressionType = source->expressionType;
     }
 }
@@ -300,7 +300,7 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode)
  * @param numOfParams
  * @return Symbol*
  */
-Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
+Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scopeID,
     int lineOfCode, int numOfParams)
 {
     Symbol *new = malloc(sizeof(Symbol));
@@ -310,10 +310,10 @@ Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
         exit(1);
     }
 
-    new->name = strdup(name);
+    new->name = getUniqueName(name, scopeID);
     new->expressionType = type;
     new->kind = kind;
-    new->scope = scope;
+    new->scopeID = scopeID;
     new->lineOfCode = lineOfCode;
     new->numOfParams = numOfParams;
 
@@ -332,4 +332,19 @@ void freeSymbol(Symbol *symbol)
         free(symbol->name);
         free(symbol);
     }
+}
+
+char * getUniqueName(char * name, int scopeID)
+{
+    size_t newAllocation = strlen(name) + 1 /* '_' */ + 11 /* int(decimal size) */ + 1 /* '\0' */;
+
+     char *new_name = malloc(newAllocation);
+    if (!new_name) {
+        fprintf(stderr, "Allocation failed\n");
+        return NULL;
+    }
+
+    sprintf(new_name, "%s_%d", name, scopeID);
+
+    return new_name;
 }

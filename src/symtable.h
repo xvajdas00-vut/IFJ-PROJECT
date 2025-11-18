@@ -37,7 +37,7 @@ typedef struct Symbol
     char *name;
     SymbolKind kind;
     ExprType expressionType;
-    int scope;
+    int scopeID;
     int lineOfCode;
     int numOfParams;
 } Symbol;
