@@ -134,7 +134,7 @@ void gen_node(AstNode *node, CodeGenerator *codeGen)
             break;
 
         case AST_LITERAL:
-            gen_literal(node);
+            gen_literal(node, codeGen);
             break;
 
         case AST_OPERATOR:
@@ -275,7 +275,7 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
     }
     else if (((AstBin *)node->data)->right->type == AST_LITERAL)
     {
-        gen_literal(((AstBin *)node->data)->right);
+        gen_literal(((AstBin *)node->data)->right, codeGen);
     }
 
     // emitLine("POPS LF@%ret");  // ? nejsem si jistej ještě, ale v případě return a, se musí něco
@@ -294,7 +294,7 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
  * @param node Pointer to the AST node representing a literal value (int, float, string, bool,
  * etc.).
  */
-void gen_literal(AstNode *node)
+void gen_literal(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
@@ -389,13 +389,62 @@ void gen_identifier(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a function setter node (AST_FUN_SET).
  * @param node Pointer to the AST node representing a setter function.
  */
-void gen_fun_set(AstNode *node, CodeGenerator *codeGen);
+void gen_fun_set(AstNode *node, CodeGenerator *codeGen)
+{
+    // not done
+    if (node == NULL) return;
 
+    codeGen->frameDepth += 1;
+    codeGen->inFunction = true;
+    codeGen->indent += 1;   
+
+    // Setter má formát: static name =(param) { ... }
+    // Generujeme label s príponou "_set"
+    emitLine("\nLABEL %s_set", node->token.value->stringVal);
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME\n");
+
+    gen_node_children(node, codeGen);
+
+    // Ak nie je explicitný return, vráť nil
+    emitLine("PUSHS nil@nil");
+    emitLine("POPFRAME");
+    emitLine("RETURN\n");
+
+    codeGen->inFunction = false;
+    codeGen->frameDepth -= 1;
+    codeGen->indent -= 1;
+}
 /**
  * @brief Generates code for a function getter node (AST_FUN_GET).
  * @param node Pointer to the AST node representing a getter function.
  */
-void gen_fun_get(AstNode *node, CodeGenerator *codeGen);
+void gen_fun_get(AstNode *node, CodeGenerator *codeGen)
+{
+    // not done
+    if (node == NULL) return;
+
+    codeGen->frameDepth += 1;
+    codeGen->inFunction = true;
+    codeGen->indent += 1;
+
+    // Getter má formát: static name { ... }
+    // Generujeme label s príponou "_get"
+    emitLine("\nLABEL %s_get", node->token.value->stringVal);
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME\n");
+
+    gen_node_children(node, codeGen);
+
+    // Ak nie je explicitný return, vráť nil
+    emitLine("PUSHS nil@nil");
+    emitLine("POPFRAME");
+    emitLine("RETURN\n");
+
+    codeGen->inFunction = false;
+    codeGen->frameDepth -= 1;
+    codeGen->indent -= 1;
+}
 
 /**
  * @brief Generates code for a function call node (AST_FUN_CALL).
@@ -1088,7 +1137,7 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
                 case MULTILINE_STRING_LITERAL:
                 case KW_VAL_TRUE:
                 case KW_VAL_FALSE:
-                    gen_literal(currentItem->item);
+                    gen_literal(currentItem->item, codeGen);
                     break;
 
                 default:
