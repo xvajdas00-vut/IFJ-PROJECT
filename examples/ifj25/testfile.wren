@@ -1,5 +1,11 @@
 import "ifj25" for Ifj
 class Program {
     var xx
-    xx = a + b >= 15 * 4 || c * d < d/c
+    var a
+    xx = a
+    while(a)
+    {
+        var a
+        a=5
+    }
 }

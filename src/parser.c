@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "error.h"
+#include "semantic.h"
 #include "utils.h"
 /**
  * @brief Prints the contents of the AST stack for debugging
@@ -56,19 +57,13 @@ void astStackPrint(AstStack* stack)
 
 void tokenDeepCopy(Token* src, Token* dst)
 {
-    printf("DEEP COPY");
     if (!src || !dst) return;
-    printf("DEEP COPY");
 
     dst->type = src->type;
     dst->line = src->line;
-    printf("DEEP COPY");
 
-    // Alokujeme novou TokenValue pro dst
     if (src->value)
     {
-        printf("DEEP COPY");
-
         dst->value = malloc(sizeof(TokenValue));
         if (!dst->value) return;
 
@@ -129,13 +124,25 @@ Parser* parserInit(Scanner* scanner)
 void parserAdvance(Parser* parser)
 {
     if (parser->current.type != NONE) freeToken(&parser->current);
-    getNextToken(parser->scanner, &parser->current);
+    if (getNextToken(parser->scanner, &parser->current) == 1)
+    {
+        disposeScanner(parser->scanner);
+        free(parser->scanner);
+        free(parser);
+        errorExit(LEXICAL_ERROR, "Invalid lexical type", 0, NULL);
+    }
     printToken(&parser->current);
 }
 
 void parserLookAhead(Parser* parser)
 {
-    lookAhead(parser->scanner, &parser->lookAhead);
+    if (lookAhead(parser->scanner, &parser->lookAhead) == 1)
+    {
+        disposeScanner(parser->scanner);
+        free(parser->scanner);
+        free(parser);
+        errorExit(LEXICAL_ERROR, "Invalid lexical type", 0, NULL);
+    }
     printf("\nPARSER LOOK AHEAD ---> ");
     printToken(&parser->lookAhead);
 }
@@ -318,6 +325,31 @@ AstNode* astCreateNode(AstNodeType type)
 /* -------------------------------------------------------------- */
 /* AST STACK FUNCTIONS                                            */
 /* -------------------------------------------------------------- */
+
+void assignTypeFromToken(AstNode* node)
+{
+    switch (node->token.type)
+    {
+        case INT_LITERAL:
+            node->expressionType = TYPE_INT;
+            break;
+        case FLOAT_LITERAL:
+            node->expressionType = TYPE_FLOAT;
+            break;
+        case STRING_LITERAL:
+            node->expressionType = TYPE_STRING;
+            break;
+        case KW_VAL_NULL:
+            node->expressionType = TYPE_NULL;
+            break;
+        case KW_VAL_FALSE:
+        case KW_VAL_TRUE:
+            node->expressionType = TYPE_BOOL;
+            break;
+        default:
+            break;
+    }
+}
 
 void astStackInit(AstStack* stack, int capacity)
 {
@@ -511,7 +543,7 @@ AstNode* parseBlock(Parser* parser)
                   &parser->current);
 
     parserLookAhead(parser);
-    if (parser->lookAhead.type != KW_ELSE)
+    if (parser->lookAhead.type != KW_ELSE && parser->lookAhead.type != EOF_TOKEN)
     {
         parserAdvance(parser);
         if (!parserValidate(parser, EOL))
@@ -699,10 +731,7 @@ AstNode* parseParams(Parser* parser)
                 tokenDeepCopy(&parser->current, &leaf->token);
                 listAppend(children->childrenList, leaf);
                 parserLookAhead(parser);
-                if (parser->lookAhead.type == COMMA)
-                {
-                    parserAdvance(parser);
-                }
+                if (parser->lookAhead.type == COMMA) parserAdvance(parser);
 
                 break;
 
@@ -724,13 +753,15 @@ AstNode* parseFunCall(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
+    AstNode* node = astCreateNode(AST_FUN_CALL);
+    tokenDeepCopy(&parser->current, &node->token);
+
     parserAdvance(parser);
     if (!parserValidate(parser, LPAR))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '(' after identifier",
                   parser->current.line, &parser->current);
 
     printf("\n FUNCALL SECOND PART\n");
-    AstNode* node = astCreateNode(AST_FUN_CALL);
     AstBin* children = node->children;
     children->right = parseParams(parser);
 
@@ -990,11 +1021,17 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
 
 AstNode* reduceExpression(AstStack* stack)
 {
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
+
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
 
     AstNode* left = astStackPop(stack);
     if (!left) errorExit(SYNTAX_ERROR, "Reduce: Missing left operand", 0, NULL);
@@ -1009,8 +1046,12 @@ AstNode* reduceExpression(AstStack* stack)
 
 AstNode* reduceNot(AstStack* stack)
 {
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
+
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
 
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing NOT operator", 0, NULL);
@@ -1024,14 +1065,15 @@ AstNode* reduceNot(AstStack* stack)
 
 AstNode* reducePar(AstStack* stack)
 {
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
 
+    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* lParNode = astStackPop(stack);
     if (!lParNode) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
     astDispose(lParNode);
-
     return op;
 }
 AstNode* createNodeFromToken(Token* t)
@@ -1046,7 +1088,6 @@ AstNode* createNodeFromToken(Token* t)
         case KW_TYPE_NUM:
         case KW_TYPE_STRING:
             node = astCreateNode(AST_IDENTIFIER);
-            tokenDeepCopy(t, &node->token);
             break;
 
         case INT_LITERAL:
@@ -1055,13 +1096,14 @@ AstNode* createNodeFromToken(Token* t)
         case MULTILINE_STRING_LITERAL:
         case KW_VAL_NULL:
             node = astCreateNode(AST_LITERAL);
-            tokenDeepCopy(t, &node->token);
             break;
+
         default:
             node = astCreateNode(AST_OPERATOR);
-            tokenDeepCopy(t, &node->token);
             break;
     }
+    tokenDeepCopy(t, &node->token);
+    assignTypeFromToken(node);
     return node;
 }
 
@@ -1132,33 +1174,30 @@ AstNode* parseExp(Parser* parser)
         printf("\nREDUCE\n");
         AstNode* reduced;
         AstNode* top = astStackNextOp(&stack);
+
         if (top->token.type == LPAR)
-        {
             reduced = reducePar(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
-            astStackPush(&stack, reduced);
-        }
         else if (top->token.type == LOGICAL_NOT)
-        {
             reduced = reduceNot(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
-            astStackPush(&stack, reduced);
-            continue;
-        }
         else
-        {
             reduced = reduceExpression(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
-            astStackPush(&stack, reduced);
-            continue;
-        }
+
+        if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->current.line, NULL);
+        astStackPush(&stack, reduced);
     }
     AstNode* expression = NULL;
 
     if (!astStackIsEmpty(&stack))
-        expression = astStackTop(&stack);
+        expression = astStackPop(&stack);
     else
         expression = createNodeFromToken(&parser->current);
+
+    if (!astStackIsEmpty(&stack))
+    {
+        expression = astStackPop(&stack);
+        errorExit(SYNTAX_ERROR, "Invalid syntax", expression->token.line, &expression->token);
+    }
+
     astStackDispose(&stack);
     printf("\nEND ---------------- PARSE EXPRESSION\n");
 

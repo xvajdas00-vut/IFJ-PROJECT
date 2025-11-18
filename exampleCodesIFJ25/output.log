@@ -1,0 +1,104 @@
+Error (code 2) at line 0: Invalid expression
+
+ PARSE PROGRAM
+
+ PARSE CLASS DEC
+Token: N/A	Type: KW_CLASS	Line: 3
+Token: Program	Type: IDENTIFIER	Line: 3
+
+ PARSE BLOCK
+Token: NULL	Type: LCURLY	Line: 3
+Token: NULL	Type: EOL	Line: 3
+
+ PARSE STATMENT LIST
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_STATIC	Line: 4
+
+ PARSE FUN DEC
+Token: N/A	Type: KW_STATIC	Line: 4
+Token: main	Type: IDENTIFIER	Line: 4
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: LPAR	Line: 4
+Token: NULL	Type: LPAR	Line: 4
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RPAR	Line: 4
+Token: NULL	Type: RPAR	Line: 4
+
+ PARSE BLOCK
+Token: NULL	Type: LCURLY	Line: 4
+Token: NULL	Type: EOL	Line: 4
+
+ PARSE STATMENT LIST
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 5
+
+ PARSE VAR DEC
+Token: N/A	Type: KW_VAR	Line: 5
+Token: x	Type: IDENTIFIER	Line: 5
+Token: NULL	Type: EOL	Line: 5
+
+PARSER LOOK AHEAD ---> Token: x	Type: IDENTIFIER	Line: 6
+
+ PARSE VAR ASSIGN
+Token: x	Type: IDENTIFIER	Line: 6
+Token: NULL	Type: ASSIGN	Line: 6
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: LPAR	Line: 6
+Token: NULL	Type: LPAR	Line: 6
+
+PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: 5	Type: INT_LITERAL	Line: 6
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: LPAR	Line: 6
+
+18, 3, -1
+
+PUSH
+Token: NULL	Type: LPAR	Line: 6
+Token: 5	Type: INT_LITERAL	Line: 6
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: PLUS	Line: 6
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: LPAR	Line: 6
+Token: 5	Type: INT_LITERAL	Line: 6
+
+3, 0, -1
+
+PUSH
+Token: 5	Type: INT_LITERAL	Line: 6
+Token: NULL	Type: PLUS	Line: 6
+
+PARSER LOOK AHEAD ---> Token: 3	Type: INT_LITERAL	Line: 6
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: LPAR	Line: 6
+Token: NULL	Type: PLUS	Line: 6
+
+3, 7, -1
+
+PUSH
+Token: NULL	Type: PLUS	Line: 6
+Token: 3	Type: INT_LITERAL	Line: 6
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RPAR	Line: 6
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: PLUS	Line: 6
+Token: 3	Type: INT_LITERAL	Line: 6
+
+7, 0, -1
+
+PUSH
+Token: 3	Type: INT_LITERAL	Line: 6
+Token: NULL	Type: RPAR	Line: 6
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RPAR	Line: 6
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: PLUS	Line: 6
+Token: NULL	Type: RPAR	Line: 6
+
+7, 18, 1

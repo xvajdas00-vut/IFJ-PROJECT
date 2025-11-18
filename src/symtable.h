@@ -11,8 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "parser.h"
 extern struct Symbol *const TOMBSTONE;
-
 
 typedef enum
 {
@@ -22,15 +22,6 @@ typedef enum
     SYM_CLASS,
     SYM_CONST,
 } SymbolKind;
-
-typedef enum
-{
-    TYPE_INT = 1 << 0,     // 0001
-    TYPE_STRING = 1 << 1,  // 0010
-    TYPE_FLOAT = 1 << 2,   // 0100
-    TYPE_NULL = 1 << 3,    // 1000
-} ExprType;
-
 
 typedef struct Symbol
 {
@@ -152,8 +143,8 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
  * @param numOfParams Symbol->numOfParams
  * @return Symbol*
  */
-Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
-    int lineOfCode, int numOfParams);
+Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope, int lineOfCode,
+                     int numOfParams);
 
 /**
  * @brief Delete and Unallocate given symbol

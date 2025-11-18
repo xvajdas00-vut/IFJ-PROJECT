@@ -90,10 +90,11 @@ typedef enum
 
 typedef enum
 {
-    TYPE_INT = 1 << 0,     // 0001
-    TYPE_STRING = 1 << 1,  // 0010
-    TYPE_FLOAT = 1 << 2,   // 0100
-    TYPE_NULL = 1 << 3,    // 1000
+    TYPE_INT = 1 << 0,     // 00001 // 1
+    TYPE_STRING = 1 << 1,  // 00010 // 2
+    TYPE_FLOAT = 1 << 2,   // 00100 // 4
+    TYPE_NULL = 1 << 3,    // 01000 // 8
+    TYPE_BOOL = 1 << 4     // 10000 // 16
 } ExprType;
 
 /**
