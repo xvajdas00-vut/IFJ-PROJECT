@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "error.h"
+#include "semantic.h"
 #include "utils.h"
 /**
  * @brief Prints the contents of the AST stack for debugging
@@ -56,19 +57,14 @@ void astStackPrint(AstStack* stack)
 
 void tokenDeepCopy(Token* src, Token* dst)
 {
-    printf("DEEP COPY");
     if (!src || !dst) return;
-    printf("DEEP COPY");
 
     dst->type = src->type;
     dst->line = src->line;
-    printf("DEEP COPY");
 
     // Alokujeme novou TokenValue pro dst
     if (src->value)
     {
-        printf("DEEP COPY");
-
         dst->value = malloc(sizeof(TokenValue));
         if (!dst->value) return;
 
@@ -129,13 +125,25 @@ Parser* parserInit(Scanner* scanner)
 void parserAdvance(Parser* parser)
 {
     if (parser->current.type != NONE) freeToken(&parser->current);
-    getNextToken(parser->scanner, &parser->current);
+    if (getNextToken(parser->scanner, &parser->current) == 1)
+    {
+        disposeScanner(parser->scanner);
+        free(parser->scanner);
+        free(parser);
+        errorExit(LEXICAL_ERROR, "Invalid lexical type", 0, NULL);
+    }
     printToken(&parser->current);
 }
 
 void parserLookAhead(Parser* parser)
 {
-    lookAhead(parser->scanner, &parser->lookAhead);
+    if (lookAhead(parser->scanner, &parser->lookAhead) == 1)
+    {
+        disposeScanner(parser->scanner);
+        free(parser->scanner);
+        free(parser);
+        errorExit(LEXICAL_ERROR, "Invalid lexical type", 0, NULL);
+    }
     printf("\nPARSER LOOK AHEAD ---> ");
     printToken(&parser->lookAhead);
 }
@@ -256,6 +264,7 @@ void astDispose(AstNode* tree)
         default:
             errorExit(INTERNAL_ERROR, "Uknown type of AST node", 0, NULL);
     }
+
     freeToken(&tree->token);
     free(tree);
 }
@@ -313,6 +322,31 @@ AstNode* astCreateNode(AstNodeType type)
     }
 
     return node;
+}
+
+void assignTypeFromToken(AstNode* node)
+{
+    switch (node->token.type)
+    {
+        case INT_LITERAL:
+            node->expressionType = TYPE_INT;
+            break;
+        case FLOAT_LITERAL:
+            node->expressionType = TYPE_FLOAT;
+            break;
+        case STRING_LITERAL:
+            node->expressionType = TYPE_STRING;
+            break;
+        case KW_VAL_NULL:
+            node->expressionType = TYPE_NULL;
+            break;
+        case KW_VAL_FALSE:
+        case KW_VAL_TRUE:
+            node->expressionType = TYPE_BOOL;
+            break;
+        default:
+            break;
+    }
 }
 
 /* -------------------------------------------------------------- */
@@ -699,10 +733,8 @@ AstNode* parseParams(Parser* parser)
                 tokenDeepCopy(&parser->current, &leaf->token);
                 listAppend(children->childrenList, leaf);
                 parserLookAhead(parser);
-                if (parser->lookAhead.type == COMMA)
-                {
-                    parserAdvance(parser);
-                }
+
+                if (parser->lookAhead.type == COMMA) parserAdvance(parser);
 
                 break;
 
@@ -724,13 +756,15 @@ AstNode* parseFunCall(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
+    AstNode* node = astCreateNode(AST_FUN_CALL);
+    tokenDeepCopy(&parser->current, &node->token);
+
     parserAdvance(parser);
     if (!parserValidate(parser, LPAR))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected '(' after identifier",
                   parser->current.line, &parser->current);
 
     printf("\n FUNCALL SECOND PART\n");
-    AstNode* node = astCreateNode(AST_FUN_CALL);
     AstBin* children = node->children;
     children->right = parseParams(parser);
 
@@ -998,6 +1032,11 @@ AstNode* reduceExpression(AstStack* stack)
 
     AstNode* left = astStackPop(stack);
     if (!left) errorExit(SYNTAX_ERROR, "Reduce: Missing left operand", 0, NULL);
+    //
+    //    if (!checkTypes(left, op, right))
+    //    {
+    //        errorExit(SEM_TYPE, "Invalid type", op->token.line, &op->token);
+    //    }
 
     AstBin* binchildren = (AstBin*)op->children;
     op->type = AST_EXPRESSION;
@@ -1046,7 +1085,6 @@ AstNode* createNodeFromToken(Token* t)
         case KW_TYPE_NUM:
         case KW_TYPE_STRING:
             node = astCreateNode(AST_IDENTIFIER);
-            tokenDeepCopy(t, &node->token);
             break;
 
         case INT_LITERAL:
@@ -1055,13 +1093,13 @@ AstNode* createNodeFromToken(Token* t)
         case MULTILINE_STRING_LITERAL:
         case KW_VAL_NULL:
             node = astCreateNode(AST_LITERAL);
-            tokenDeepCopy(t, &node->token);
             break;
         default:
             node = astCreateNode(AST_OPERATOR);
-            tokenDeepCopy(t, &node->token);
             break;
     }
+    tokenDeepCopy(t, &node->token);
+    assignTypeFromToken(node);
     return node;
 }
 

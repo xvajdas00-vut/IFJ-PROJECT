@@ -24,5 +24,5 @@ const char* tokenTypeStr(TokenType type);
 void printTokenValue(Token* token);
 void printToken(Token* token);
 void printASTTree(AstNode* node, int level, int isLast, int* prefix);
-
+char* myStrdup(const char* str);
 #endif  // UTILS_H

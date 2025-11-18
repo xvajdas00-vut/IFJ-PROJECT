@@ -13,9 +13,26 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "error.h"
 #include "parser.h"
+
+/**
+ * Duplicate a string (like strdup)
+ * Returns a newly allocated copy of str, or NULL if allocation fails
+ */
+char* myStrdup(const char* str)
+{
+    if (!str) return NULL;
+
+    size_t len = strlen(str) + 1;  // include null terminator
+    char* copy = malloc(len);
+    if (!copy) return NULL;
+
+    memcpy(copy, str, len);
+    return copy;
+}
 
 void printEscapedString(const char* str)
 {
@@ -317,6 +334,7 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
     {
         printf("%s ", tokenTypeName(node->token.type));
         printTokenValue(&node->token);
+        printf(" - %d ", node->expressionType);
     }
     printf("]\n");
 
