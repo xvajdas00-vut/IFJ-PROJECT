@@ -239,7 +239,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
  * @param dest input new value here
  * @param kind new Kind
  */
-void updateSymbolKind(Symbol *dest, SymbolKind kind)
+void updateSymbolKind(Symbol *dest, ExprType kind)
 {
     if (dest != NULL)
     {
