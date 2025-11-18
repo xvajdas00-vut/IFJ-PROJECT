@@ -7,25 +7,12 @@
  *
  */
 
-
-#define HT_SIZE 32
-
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
 extern struct Symbol* const TOMBSTONE;
 
-typedef enum {
-    TYPE_STRING,
-    TYPE_INT,
-    TYPE_FLOAT,
-    TYPE_BOOL,
-    TYPE_FUNC,
-    TYPE_ARRAY,
-    TYPE_CLASS,
-    TYPE_VOID,
-} TypeKind;
 
 typedef enum {
     SYM_VAR,
@@ -35,11 +22,20 @@ typedef enum {
     SYM_CONST,
 } SymbolKind;
 
+typedef enum
+{
+    TYPE_INT = 1 << 0,     // 0001
+    TYPE_STRING = 1 << 1,  // 0010
+    TYPE_FLOAT = 1 << 2,   // 0100
+    TYPE_NULL = 1 << 3,    // 1000
+} ExprType;
+
+
 typedef struct Symbol
 {
     char *name;
-    TypeKind type;
     SymbolKind kind;
+    ExprType expressionType;
     int scope;
     int lineOfCode;
     int numOfParams;
@@ -118,7 +114,7 @@ void updateSymbol(Symbol *dest, Symbol *src);
  * @param dest input new value here
  * @param kind new Kind
  */
-void updateSymbolKind(Symbol *dest, TypeKind kind);
+void updateSymbolKind(Symbol *dest, ExprType kind);
 
 /**
  * @brief Update Symbol->type
@@ -126,7 +122,7 @@ void updateSymbolKind(Symbol *dest, TypeKind kind);
  * @param dest input new value here
  * @param type new type
  */
-void updateSymbolType(Symbol *dest, TypeKind type);
+void updateSymbolType(Symbol *dest, ExprType type);
 
 /**
  * @brief Update Symbol->num_of_params
@@ -155,7 +151,7 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
  * @param numOfParams Symbol->numOfParams
  * @return Symbol* 
  */
-Symbol *createSymbol(char *name, TypeKind type, SymbolKind kind, int scope,
+Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
     int lineOfCode, int numOfParams);
 
 /**

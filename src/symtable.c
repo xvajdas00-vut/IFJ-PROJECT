@@ -228,7 +228,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
         dest->lineOfCode = source->lineOfCode;
         dest->numOfParams = source->numOfParams;
         dest->scope = source->scope;
-        dest->type = source->type;
+        dest->expressionType = source->expressionType;
     }
 }
 
@@ -238,7 +238,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
  * @param dest input new value here
  * @param kind new Kind
  */
-void updateSymbolKind(Symbol *dest, TypeKind kind)
+void updateSymbolKind(Symbol *dest, SymbolKind kind)
 {
     if (dest != NULL)
     {
@@ -252,11 +252,11 @@ void updateSymbolKind(Symbol *dest, TypeKind kind)
  * @param dest input new value here
  * @param type new type
  */
-void updateSymbolType(Symbol *dest, TypeKind type)
+void updateSymbolType(Symbol *dest, ExprType type)
 {
     if (dest != NULL)
     {
-        dest->type = type;
+        dest->expressionType = type;
     }
 }
 
@@ -299,7 +299,7 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode)
  * @param numOfParams 
  * @return Symbol* 
  */
-Symbol *createSymbol(char *name, TypeKind type, SymbolKind kind, int scope,
+Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope,
     int lineOfCode, int numOfParams)
 {
     Symbol *new = malloc(sizeof(Symbol));
@@ -310,7 +310,7 @@ Symbol *createSymbol(char *name, TypeKind type, SymbolKind kind, int scope,
     }
 
     new->name = strdup(name);
-    new->type = type;
+    new->expressionType = type;
     new->kind = kind;
     new->scope = scope;
     new->lineOfCode = lineOfCode;
