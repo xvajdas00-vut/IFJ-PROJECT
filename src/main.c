@@ -14,25 +14,47 @@
 #include <string.h>
 
 #include "error.h"
+#include "symtable.h"
 #include "parser.h"
 #include "scanner.h"
 #include "utils.h"  // delete before final check leave now for testing etc
 
 int main(int argc, char const* argv[])
 {
-    if (argc == 2)
+    if (argc == 1)
     {
-        Scanner* scanner = NULL;
-        FILE* source = fopen(argv[argc - 1], "r");
+        Scanner* scanner = malloc(sizeof(Scanner));
+        FILE* source = stdin;
+        HashTable * symTable = createSymTable(64);
 
         if (!source)
         {
-            fprintf(stderr, "Error: Cannot open source file '%s'\n", argv[argc - 1]);
-            exit(EXIT_FAILURE);
+            free(scanner);
+            errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
         }
+
         initScanner(scanner, source);
+        Parser* parser = parserInit(scanner);
+
         readPrologue(scanner);
+        if (!scanner->prologueRead)
+        {
+            free(scanner);
+            free(parser);
+            fclose(source);
+            errorExit(SYNTAX_ERROR,
+                      "Invalid syntax, expected 'import \"ifj25\" from Ifj' at first line. ", 0,
+                      NULL);
+        }
+        parseProgram(parser);
+        astDispose(parser->root);
+
+        symtableDeleteTable(symTable);
+        free(scanner);
+        free(parser);
+        fclose(source);
     }
+
     else if (argc == 3)
     {
         int prefix[128] = {0};  // in main or root call
@@ -52,7 +74,8 @@ int main(int argc, char const* argv[])
                           NULL);
             while (token->type != EOF_TOKEN)
             {
-                getNextToken(scanner, token);
+                if (getNextToken(scanner, token) == 1)
+                    errorExit(LEXICAL_ERROR, "Chyba lol", 0, NULL);
                 printToken(token);
                 freeToken(token);
             }
