@@ -208,7 +208,7 @@ void gen_var_assign(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
-    AstBin *data = (AstBin *)node->data;
+    AstBin *data = (AstBin *)node->children;
     AstNode *left = data->left;    // Identifier
     AstNode *right = data->right;  // Expression
 
@@ -233,8 +233,8 @@ void gen_fun_dec(AstNode *node, CodeGenerator *codeGen)
 {
     // Získán z symtable
     // long funParamCount = 0;
-    /*if (((AstBin *)node->data)->left->type == AST_PARAMS)
-        funParamCount = ((AstN *)((AstBin *)node->data)->left->data)->stmtList->count;*/
+    /*if (((AstBin *)node->children)->left->type == AST_PARAMS)
+        funParamCount = ((AstN *)((AstBin *)node->children)->left->data)->stmtList->count;*/
 
     // Vstupní parametry předány na stacku
     // Return bude vracet na stacku taky
@@ -266,16 +266,16 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
     // Přidat do gen_fun_dec kontrolu, jestli existuje AST_RETURN v dětech bloku?
     // AST_RETURN buď existuje a má parametr, a nebo neexistuje vůbec
 
-    /*emitLine("\nPUSHS LF@%s$%d", ((AstBin *)node->data)->right->token.value->stringVal,
+    /*emitLine("\nPUSHS LF@%s$%d", ((AstBin *)node->children)->right->token.value->stringVal,
              codeGen->frameDepth);*/
     // emitLine("");
-    if (((AstBin *)node->data)->right->type == AST_IDENTIFIER)
+    if (((AstBin *)node->children)->right->type == AST_IDENTIFIER)
     {
-        gen_identifier(((AstBin *)node->data)->right, codeGen);
+        gen_identifier(((AstBin *)node->children)->right, codeGen);
     }
-    else if (((AstBin *)node->data)->right->type == AST_LITERAL)
+    else if (((AstBin *)node->children)->right->type == AST_LITERAL)
     {
-        gen_literal(((AstBin *)node->data)->right, codeGen);
+        gen_literal(((AstBin *)node->children)->right, codeGen);
     }
 
     // emitLine("POPS LF@%ret");  // ? nejsem si jistej ještě, ale v případě return a, se musí něco
@@ -467,7 +467,7 @@ void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
-    AstBin *data = (AstBin *)node->data;
+    AstBin *data = (AstBin *)node->children;
 
     char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
@@ -579,7 +579,7 @@ char *escape_string(const char *src)
 /* gen_ifj: generate built-in Ifj.* functions with runtime checks (exit 25 on bad type)
  *
  * node: AST_IFJ node, node->token.value->stringVal contains function name (e.g. "write")
- * node->data->right should be FUN_CALL whose right child is AST_PARAMS (list)
+ * node->children->right should be FUN_CALL whose right child is AST_PARAMS (list)
  *
  * codeGen: code generator state (used for frameDepth, temp counters)
  */
@@ -590,18 +590,18 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
     const char *fname = node->token.value->stringVal;
 
     // get FUN_CALL child (params)
-    AstBin *bin = (AstBin *)node->data;
+    AstBin *bin = (AstBin *)node->children;
     AstNode *funCall = bin->right;  // should be AST_FUN_CALL
     AstNode *paramsNode = NULL;
-    if (funCall && funCall->data)
+    if (funCall && funCall->children)
     {
-        AstBin *fcbin = (AstBin *)funCall->data;
+        AstBin *fcbin = (AstBin *)funCall->children;
         paramsNode = fcbin->right;  // AST_PARAMS
     }
 
     // Collect params into array for easy indexing
-    AstN *paramsN = paramsNode ? (AstN *)paramsNode->data : NULL;
-    SLList *plist = paramsN ? paramsN->stmtList : NULL;
+    AstN *paramsN = paramsNode ? (AstN *)paramsNode->children : NULL;
+    SLList *plist = paramsN ? paramsN->childrenList : NULL;
 
     // Count params
     long paramCount = 0;
@@ -1097,8 +1097,8 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
 {
     // Děti PARAMS jsou vždy IDENTIFIER nebo LITERAL -> listy (bez dat, rovnou token)
 
-    AstN *nodeChildren = (AstN *)node->data;
-    SLList *nodeList = nodeChildren->stmtList;
+    AstN *nodeChildren = (AstN *)node->children;
+    SLList *nodeList = nodeChildren->childrenList;
 
     ListItem *currentItem = nodeList->firstItem;
 
@@ -1157,7 +1157,7 @@ void gen_operator(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
-    AstBin *data = (AstBin *)node->data;
+    AstBin *data = (AstBin *)node->children;
 
     // Vyhodnoť ľavý operand (výsledok na zásobník)
     gen_node(data->left, codeGen);
@@ -1227,8 +1227,8 @@ void gen_node_children(AstNode *node, CodeGenerator *codeGen)
         case AST_PARAMS:
             // AstN
             {
-                AstN *nodeChildren = (AstN *)node->data;
-                SLList *nodeList = nodeChildren->stmtList;
+                AstN *nodeChildren = (AstN *)node->children;
+                SLList *nodeList = nodeChildren->childrenList;
 
                 ListItem *currentItem = nodeList->firstItem;
 
@@ -1249,7 +1249,7 @@ void gen_node_children(AstNode *node, CodeGenerator *codeGen)
         default:
             // AstBin
             {
-                AstBin *nodeChildren = (AstBin *)node->data;
+                AstBin *nodeChildren = (AstBin *)node->children;
                 if (nodeChildren->left)
                 {
                     // printf("%s\n", astNodeTypeName(nodeChildren->left->type));  // test print

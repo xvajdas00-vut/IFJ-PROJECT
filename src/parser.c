@@ -762,7 +762,7 @@ AstNode* parseFunCall(Parser* parser)
 
     AstNode* node = astCreateNode(AST_FUN_CALL);
     node->token = funcIdentifierToken;  // Předat token pro uzel FUNCALL
-    AstBin* data = node->data;
+    AstBin* data = node->children;
     data->right = parseParams(parser);
 
     printf("\n FUNCALL SECOND PART\n");
