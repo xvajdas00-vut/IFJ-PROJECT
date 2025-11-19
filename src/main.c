@@ -44,15 +44,18 @@ int main(int argc, char const* argv[])
             free(parser);
             fclose(source);
             errorExit(SYNTAX_ERROR,
-                      "Invalid syntax, expected 'import \"ifj25\" from Ifj' at first line. ", 0,
+                      "Invalid syntax, expected 'import \"ifj25\" for Ifj' at first line. ", 0,
                       NULL);
         }
         parseProgram(parser);
+
+        generate(parser->root);
+
         astDispose(parser->root);
 
         symtableDeleteTable(symTable);
-        free(scanner);
         free(parser);
+        free(scanner);
         fclose(source);
     }
 
@@ -113,6 +116,10 @@ int main(int argc, char const* argv[])
 
             astDispose(parser->root);
         }
+
+        free(parser);
+        free(scanner);
+        fclose(source);
     }
 
     else
