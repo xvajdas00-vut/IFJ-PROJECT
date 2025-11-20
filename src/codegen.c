@@ -90,63 +90,63 @@ void generate(AstNode *astRoot)
     codeGeneratorInit(&codeGen);
 
     // AstRoot odkazuje na class Program (jediná class celého souboru?)
-    gen_node(astRoot, &codeGen);
+    genNode(astRoot, &codeGen);
 }
 
 /**
  * @brief Dispatches code generation for a given AST node.
  * @param node Pointer to the AST node to be processed.
  */
-void gen_node(AstNode *node, CodeGenerator *codeGen)
+void genNode(AstNode *node, CodeGenerator *codeGen)
 {
     switch (node->type)
     {
         case AST_CLASS_DEC:
-            gen_class_dec(node, codeGen);
+            genClassDec(node, codeGen);
             break;
 
         case AST_BLOCK:
-            gen_block(node, codeGen);
+            genBlock(node, codeGen);
             break;
 
         case AST_VAR_DEC:
-            gen_var_dec(node, codeGen);
+            genVarDec(node, codeGen);
             break;
 
         case AST_FUN_DEC:
-            gen_fun_dec(node, codeGen);
+            genFunDec(node, codeGen);
             break;
 
         case AST_RETURN:
-            gen_return(node, codeGen);
+            genReturn(node, codeGen);
             break;
 
         case AST_PARAMS:
-            gen_params(node, codeGen);
+            genParams(node, codeGen);
             break;
 
         case AST_VAR_ASSIGN:
-            gen_var_assign(node, codeGen);
+            genVarAssign(node, codeGen);
             break;
 
         case AST_IDENTIFIER:
-            gen_identifier(node, codeGen);
+            genIdentifier(node, codeGen);
             break;
 
         case AST_LITERAL:
-            gen_literal(node, codeGen);
+            genLiteral(node);
             break;
 
         case AST_OPERATOR:
-            gen_operator(node, codeGen);
+            genOperator(node, codeGen);
             break;
 
         case AST_FUN_CALL:
-            gen_fun_call(node, codeGen);
+            genFunCall(node, codeGen);
             break;
 
         case AST_IFJ:
-            gen_ifj(node, codeGen);
+            genIfj(node, codeGen);
             break;
 
         default:
@@ -158,29 +158,29 @@ void gen_node(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a class declaration node (AST_CLASS_DEC).
  * @param node Pointer to the AST node representing a class declaration.
  */
-void gen_class_dec(AstNode *node, CodeGenerator *codeGen)
+void genClassDec(AstNode *node, CodeGenerator *codeGen)
 {
     emitLine("CREATEFRAME");
     emitLine("PUSHFRAME\n");
 
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
 }
 
 /**
  * @brief Generates code for a block node (AST_BLOCK).
  * @param node Pointer to the AST node representing a block of statements.
  */
-void gen_block(AstNode *node, CodeGenerator *codeGen)
+void genBlock(AstNode *node, CodeGenerator *codeGen)
 {
     // TODO: Vygeneruj všechny globání proměnné?
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
 }
 
 /**
  * @brief Generates code for a variable declaration node (AST_VAR_DEC).
  * @param node Pointer to the AST node representing a variable declaration.
  */
-void gen_var_dec(AstNode *node, CodeGenerator *codeGen)
+void genVarDec(AstNode *node, CodeGenerator *codeGen)
 {
     // AST_VAR_DEC nikdy nebude mít děti, je to list (myslim)
     // Podle tokenu zjiti, v jakém scopu se vytváří variable?
@@ -204,7 +204,7 @@ void gen_var_dec(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a variable assignment node (AST_VAR_ASSIGN).
  * @param node Pointer to the AST node representing a variable assignment.
  */
-void gen_var_assign(AstNode *node, CodeGenerator *codeGen)
+void genVarAssign(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
@@ -213,7 +213,7 @@ void gen_var_assign(AstNode *node, CodeGenerator *codeGen)
     AstNode *right = data->right;  // Expression
 
     // Najprv vyhodnoť výraz (výsledok bude na zásobníku)
-    gen_node(right, codeGen);
+    genNode(right, codeGen);
 
     if (left->token.type == GLOBAL_IDENTIFIER)
     {
@@ -229,7 +229,7 @@ void gen_var_assign(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a function declaration node (AST_FUN_DEC).
  * @param node Pointer to the AST node representing a function declaration.
  */
-void gen_fun_dec(AstNode *node, CodeGenerator *codeGen)
+void genFunDec(AstNode *node, CodeGenerator *codeGen)
 {
     // Získán z symtable
     // long funParamCount = 0;
@@ -253,17 +253,17 @@ void gen_fun_dec(AstNode *node, CodeGenerator *codeGen)
     emitLine("CREATEFRAME");
     emitLine("PUSHFRAME\n");
 
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
 }
 
 /**
  * @brief Generates code for a return statement node (AST_RETURN).
  * @param node Pointer to the AST node representing a return statement.
  */
-void gen_return(AstNode *node, CodeGenerator *codeGen)
+void genReturn(AstNode *node, CodeGenerator *codeGen)
 {
     // TODO: Dořešit
-    // Přidat do gen_fun_dec kontrolu, jestli existuje AST_RETURN v dětech bloku?
+    // Přidat do genFunDec kontrolu, jestli existuje AST_RETURN v dětech bloku?
     // AST_RETURN buď existuje a má parametr, a nebo neexistuje vůbec
 
     /*emitLine("\nPUSHS LF@%s$%d", ((AstBin *)node->children)->right->token.value->stringVal,
@@ -271,11 +271,11 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
     // emitLine("");
     if (((AstBin *)node->children)->right->type == AST_IDENTIFIER)
     {
-        gen_identifier(((AstBin *)node->children)->right, codeGen);
+        genIdentifier(((AstBin *)node->children)->right, codeGen);
     }
     else if (((AstBin *)node->children)->right->type == AST_LITERAL)
     {
-        gen_literal(((AstBin *)node->children)->right, codeGen);
+        genLiteral(((AstBin *)node->children)->right);
     }
 
     // emitLine("POPS LF@%ret");  // ? nejsem si jistej ještě, ale v případě return a, se musí něco
@@ -294,7 +294,7 @@ void gen_return(AstNode *node, CodeGenerator *codeGen)
  * @param node Pointer to the AST node representing a literal value (int, float, string, bool,
  * etc.).
  */
-void gen_literal(AstNode *node, CodeGenerator *codeGen)
+void genLiteral(AstNode *node)  // vratit code gen
 {
     if (node == NULL) return;
 
@@ -365,13 +365,13 @@ void gen_literal(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a type node (AST_TYPE).
  * @param node Pointer to the AST node representing a data type.
  */
-void gen_type(AstNode *node, CodeGenerator *codeGen);
+void genType(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an identifier node (AST_IDENTIFIER).
  * @param node Pointer to the AST node representing an identifier (variable, function, etc.).
  */
-void gen_identifier(AstNode *node, CodeGenerator *codeGen)
+void genIdentifier(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
@@ -389,14 +389,14 @@ void gen_identifier(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a function setter node (AST_FUN_SET).
  * @param node Pointer to the AST node representing a setter function.
  */
-void gen_fun_set(AstNode *node, CodeGenerator *codeGen)
+void genFunSet(AstNode *node, CodeGenerator *codeGen)
 {
     // not done
     if (node == NULL) return;
 
     codeGen->frameDepth += 1;
     codeGen->inFunction = true;
-    codeGen->indent += 1;   
+    codeGen->indent += 1;
 
     // Setter má formát: static name =(param) { ... }
     // Generujeme label s príponou "_set"
@@ -404,7 +404,7 @@ void gen_fun_set(AstNode *node, CodeGenerator *codeGen)
     emitLine("CREATEFRAME");
     emitLine("PUSHFRAME\n");
 
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
 
     // Ak nie je explicitný return, vráť nil
     emitLine("PUSHS nil@nil");
@@ -419,7 +419,7 @@ void gen_fun_set(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a function getter node (AST_FUN_GET).
  * @param node Pointer to the AST node representing a getter function.
  */
-void gen_fun_get(AstNode *node, CodeGenerator *codeGen)
+void genFunGet(AstNode *node, CodeGenerator *codeGen)
 {
     // not done
     if (node == NULL) return;
@@ -434,7 +434,7 @@ void gen_fun_get(AstNode *node, CodeGenerator *codeGen)
     emitLine("CREATEFRAME");
     emitLine("PUSHFRAME\n");
 
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
 
     // Ak nie je explicitný return, vráť nil
     emitLine("PUSHS nil@nil");
@@ -450,12 +450,12 @@ void gen_fun_get(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a function call node (AST_FUN_CALL).
  * @param node Pointer to the AST node representing a function call.
  */
-void gen_fun_call(AstNode *node, CodeGenerator *codeGen)
+void genFunCall(AstNode *node, CodeGenerator *codeGen)
 {
     codeGen->inFunction = false;
 
     // emitLine("");
-    gen_node_children(node, codeGen);
+    genNodeChildren(node, codeGen);
     emitLine("CALL %s$%d", node->token.value->stringVal, 0);  // TODO: počet parametrů přepsat
 }
 
@@ -463,7 +463,7 @@ void gen_fun_call(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for an if statement node (AST_IF_STMT).
  * @param node Pointer to the AST node representing an if statement.
  */
-void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
+void genIfStmt(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
@@ -474,7 +474,7 @@ void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
     emitIndent(codeGen->indent);
     emitLine("# If statement");
 
-    gen_node(data->left, codeGen);
+    genNode(data->left, codeGen);
 
     // Skoč na koniec ak je podmienka false (nil)
     emitIndent(codeGen->indent);
@@ -484,7 +484,7 @@ void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
 
     // Telo if
     codeGen->indent++;
-    gen_node(data->right, codeGen);
+    genNode(data->right, codeGen);
     codeGen->indent--;
 
     // Label konca
@@ -498,15 +498,15 @@ void gen_if_stmt(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for an if-else statement node (AST_IF_ELSE_STMT).
  * @param node Pointer to the AST node representing an if-else statement.
  */
-void gen_if_else_stmt(AstNode *node, CodeGenerator *codeGen);
+void genIfElseStmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an else statement node (AST_ELSE_STMT).
  * @param node Pointer to the AST node representing an else statement.
  */
-void gen_else_stmt(AstNode *node, CodeGenerator *codeGen);
+void genElseStmt(AstNode *node, CodeGenerator *codeGen);
 
-void emit_type_check(const char *tmp, const char *wanted, CodeGenerator *codeGen, char *endLabel)
+void emitTypeCheck(const char *tmp, const char *wanted, CodeGenerator *codeGen, char *endLabel)
 {
     // create a temp type var
     char *typeTmp = genTempVar(codeGen);
@@ -521,7 +521,7 @@ void emit_type_check(const char *tmp, const char *wanted, CodeGenerator *codeGen
     free(typeTmp);
 }
 
-char *escape_string(const char *src)
+char *escapeString(const char *src)
 {
     size_t len = strlen(src);
     char *out = malloc(len * 4 + 1);  // worst case — všechny znaky escapovány
@@ -576,14 +576,14 @@ char *escape_string(const char *src)
  * @brief Generates code for an IFJ built-in function node (AST_IFJ).
  * @param node Pointer to the AST node representing an IFJ built-in function (e.g., Ifj.write).
  */
-/* gen_ifj: generate built-in Ifj.* functions with runtime checks (exit 25 on bad type)
+/* genIfj: generate built-in Ifj.* functions with runtime checks (exit 25 on bad type)
  *
  * node: AST_IFJ node, node->token.value->stringVal contains function name (e.g. "write")
  * node->children->right should be FUN_CALL whose right child is AST_PARAMS (list)
  *
  * codeGen: code generator state (used for frameDepth, temp counters)
  */
-void gen_ifj(AstNode *node, CodeGenerator *codeGen)
+void genIfj(AstNode *node, CodeGenerator *codeGen)
 {
     if (!node) return;
 
@@ -648,7 +648,7 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
                     case STRING_LITERAL:
                     case MULTILINE_STRING_LITERAL:
                     {
-                        char *esc = escape_string(p->token.value->stringVal);
+                        char *esc = escapeString(p->token.value->stringVal);
                         emit("MOVE LF@%s$%d string@%s\n", tmp, codeGen->frameDepth, esc);
                         free(esc);
                         break;
@@ -670,8 +670,8 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
             {
                 // If param is expression (operator, fun_call, ...), generate it and then POP into
                 // tmp Generate expression onto stack
-                gen_node(p, codeGen);
-                // After gen_node we assume value on data stack -> POPS into tmp
+                genNode(p, codeGen);
+                // After genNode we assume value on data stack -> POPS into tmp
                 emit("POPS LF@%s$%d\n", tmp, codeGen->frameDepth);
             }
 
@@ -732,23 +732,23 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
         emit("DEFVAR LF@%s$%d\n", typeTmp, codeGen->frameDepth);
         emit("TYPE LF@%s$%d LF@%s$%d\n", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
         // compare to "int"
-        char *lbl_is_int = genUniqueLabel(codeGen, "is_int");
-        char *lbl_is_float = genUniqueLabel(codeGen, "is_float");
-        char *lbl_done = genUniqueLabel(codeGen, "floor_done");
+        char *labelIsInt = genUniqueLabel(codeGen, "is_int");
+        char *labelIsFloat = genUniqueLabel(codeGen, "is_float");
+        char *labelDone = genUniqueLabel(codeGen, "floor_done");
 
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", lbl_is_int, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@float\n", lbl_is_float, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@int\n", labelIsInt, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@float\n", labelIsFloat, typeTmp, codeGen->frameDepth);
         // not int or float -> exit 25
         emit("EXIT int@25\n");
 
-        emit("LABEL %s\n", lbl_is_int);
+        emit("LABEL %s\n", labelIsInt);
         emit("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_done);
+        emit("JUMP %s\n", labelDone);
 
-        emit("LABEL %s\n", lbl_is_float);
+        emit("LABEL %s\n", labelIsFloat);
         emit("FLOAT2INT LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
 
-        emit("LABEL %s\n", lbl_done);
+        emit("LABEL %s\n", labelDone);
         // push result
         emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
 
@@ -768,36 +768,36 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
         emit("DEFVAR LF@%s$%d\n", typeTmp, codeGen->frameDepth);
         emit("TYPE LF@%s$%d LF@%s$%d\n", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
 
-        char *lbl_str_done = genUniqueLabel(codeGen, "str_done");
-        char *lbl_is_str = genUniqueLabel(codeGen, "is_str");
-        char *lbl_is_int = genUniqueLabel(codeGen, "is_int");
-        char *lbl_is_float = genUniqueLabel(codeGen, "is_float");
-        char *lbl_is_bool = genUniqueLabel(codeGen, "is_bool");
-        char *lbl_is_nil = genUniqueLabel(codeGen, "is_nil");
+        char *labelStrDone = genUniqueLabel(codeGen, "str_done");
+        char *labelIsStr = genUniqueLabel(codeGen, "is_str");
+        char *labelIsInt = genUniqueLabel(codeGen, "is_int");
+        char *labelIsFloat = genUniqueLabel(codeGen, "is_float");
+        char *labelIsBool = genUniqueLabel(codeGen, "is_bool");
+        char *labelIsNil = genUniqueLabel(codeGen, "is_nil");
 
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", lbl_is_str, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", lbl_is_int, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@float\n", lbl_is_float, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@bool\n", lbl_is_bool, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@nil\n", lbl_is_nil, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@string\n", labelIsStr, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@int\n", labelIsInt, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@float\n", labelIsFloat, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@bool\n", labelIsBool, typeTmp, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d string@nil\n", labelIsNil, typeTmp, codeGen->frameDepth);
         // default -> use TYPE result as fallback to string via WRITE? For now -> convert to string
         // via MOVE string@""
         emit("MOVE LF@%s$%d string@UNKNOWN\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
 
-        emit("LABEL %s\n", lbl_is_str);
+        emit("LABEL %s\n", labelIsStr);
         emit("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
 
-        emit("LABEL %s\n", lbl_is_int);
+        emit("LABEL %s\n", labelIsInt);
         emit("INT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
 
-        emit("LABEL %s\n", lbl_is_float);
+        emit("LABEL %s\n", labelIsFloat);
         emit("FLOAT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
 
-        emit("LABEL %s\n", lbl_is_bool);
+        emit("LABEL %s\n", labelIsBool);
         // bool -> "true"/"false"
         // create tmp bool check? Use TYPE already known; need value - we test content:
         char *boolLabel = genUniqueLabel(codeGen, "bool_true");
@@ -806,15 +806,15 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
                                     // but supported
         // fallback false
         emit("MOVE LF@%s$%d string@false\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
         emit("LABEL %s\n", boolLabel);
         emit("MOVE LF@%s$%d string@true\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_str_done);
+        emit("JUMP %s\n", labelStrDone);
 
-        emit("LABEL %s\n", lbl_is_nil);
+        emit("LABEL %s\n", labelIsNil);
         emit("MOVE LF@%s$%d string@null\n", res, codeGen->frameDepth);
 
-        emit("LABEL %s\n", lbl_str_done);
+        emit("LABEL %s\n", labelStrDone);
 
         // push result
         emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
@@ -869,27 +869,27 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
 
         // Use built-in comparison: strcmp-like can be emulated with LT/GT/EQ
         // We'll compute: if a < b -> -1, if a == b -> 0, else 1
-        char *lbl_lt = genUniqueLabel(codeGen, "strcmp_lt");
-        char *lbl_eq = genUniqueLabel(codeGen, "strcmp_eq");
-        char *lbl_done = genUniqueLabel(codeGen, "strcmp_done");
+        char *labelLt = genUniqueLabel(codeGen, "strcmp_lt");
+        char *labelEq = genUniqueLabel(codeGen, "strcmp_eq");
+        char *labelDone = genUniqueLabel(codeGen, "strcmp_done");
 
         emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, a, codeGen->frameDepth, b,
              codeGen->frameDepth);
         // res now boolean; we need to branch
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", lbl_lt, res, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", labelLt, res, codeGen->frameDepth);
         // check equality
         emit("EQ LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, a, codeGen->frameDepth, b,
              codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", lbl_eq, res, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", labelEq, res, codeGen->frameDepth);
         // else greater
         emit("MOVE LF@%s$%d int@1\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_done);
-        emit("LABEL %s\n", lbl_lt);
+        emit("JUMP %s\n", labelDone);
+        emit("LABEL %s\n", labelLt);
         emit("MOVE LF@%s$%d int@-1\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", lbl_done);
-        emit("LABEL %s\n", lbl_eq);
+        emit("JUMP %s\n", labelDone);
+        emit("LABEL %s\n", labelEq);
         emit("MOVE LF@%s$%d int@0\n", res, codeGen->frameDepth);
-        emit("LABEL %s\n", lbl_done);
+        emit("LABEL %s\n", labelDone);
 
         emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
 
@@ -990,27 +990,27 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
         emit("STRLEN LF@%s$%d LF@%s$%d\n", len, codeGen->frameDepth, s, codeGen->frameDepth);
 
         // We'll check conditions using simple comparisons, if any true -> push nil
-        char *oklbl = genUniqueLabel(codeGen, "substr_ok");
-        char *ret_nil = genUniqueLabel(codeGen, "substr_nil");
+        char *okLabel = genUniqueLabel(codeGen, "substr_ok");
+        char *returnNil = genUniqueLabel(codeGen, "substr_nil");
 
         // if i < 0 -> nil
         emit("LT LF@%s$%d LF@%s$%d int@0\n", tt, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", ret_nil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
         // if j < 0 -> nil
         emit("LT LF@%s$%d LF@%s$%d int@0\n", tt, codeGen->frameDepth, j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", ret_nil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
         // if i > j -> nil
         emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth, j,
              codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", ret_nil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
         // if i >= len -> nil
         emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth,
              len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", ret_nil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
         // if j > len -> nil
         emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, j, codeGen->frameDepth,
              len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", ret_nil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
 
         // If all good -> simplistic approach: build substring by iterating from i to j-1 and
         // concatenating GETCHAR results. For performance/space I'll produce a simple loop that
@@ -1023,14 +1023,14 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
         emit("DEFVAR LF@%s$%d\n", idx, codeGen->frameDepth);
         emit("MOVE LF@%s$%d LF@%s$%d\n", idx, codeGen->frameDepth, i, codeGen->frameDepth);
 
-        char *loop_lbl = genUniqueLabel(codeGen, "substr_loop");
-        char *end_lbl = genUniqueLabel(codeGen, "substr_end");
+        char *loopLabel = genUniqueLabel(codeGen, "substr_loop");
+        char *endLabel = genUniqueLabel(codeGen, "substr_end");
 
-        emit("LABEL %s\n", loop_lbl);
+        emit("LABEL %s\n", loopLabel);
         // if idx >= j -> jump end
         emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, idx, codeGen->frameDepth,
              j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", end_lbl, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", endLabel, tt, codeGen->frameDepth);
 
         // GETCHAR tmpchar = GETCHAR(s, idx)
         char *tmpchar = genTempVar(codeGen);
@@ -1049,20 +1049,20 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
              one, codeGen->frameDepth);
 
         // jump back
-        emit("JUMP %s\n", loop_lbl);
+        emit("JUMP %s\n", loopLabel);
 
-        emit("LABEL %s\n", end_lbl);
+        emit("LABEL %s\n", endLabel);
         // push result
         emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
 
         // cleanup tmp names (free)
         free(len);
-        free(oklbl);
-        free(ret_nil);
+        free(okLabel);
+        free(returnNil);
         free(res);
         free(idx);
-        free(loop_lbl);
-        free(end_lbl);
+        free(loopLabel);
+        free(endLabel);
         free(tmpchar);
         free(one);
         free(tt);
@@ -1093,7 +1093,7 @@ void gen_ifj(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for a parameters node (AST_PARAMS).
  * @param node Pointer to the AST node representing a list of parameters in a function or call.
  */
-void gen_params(AstNode *node, CodeGenerator *codeGen)
+void genParams(AstNode *node, CodeGenerator *codeGen)
 {
     // Děti PARAMS jsou vždy IDENTIFIER nebo LITERAL -> listy (bez dat, rovnou token)
 
@@ -1110,10 +1110,10 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
         {
             emitLine("DEFVAR LF@%s$%d", currentItem->item->token.value->stringVal,
                      codeGen->frameDepth);
-            // gen_identifier(currentItem->item, codeGen);
+            // genIdentifier(currentItem->item, codeGen);
             emitLine("POPS LF@%s$%d", currentItem->item->token.value->stringVal,
                      codeGen->frameDepth);
-            // gen_identifier(currentItem->item, codeGen);
+            // genIdentifier(currentItem->item, codeGen);
 
             currentItem = currentItem->next;
         }
@@ -1128,7 +1128,7 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
             switch (currentItem->item->token.type)
             {
                 case IDENTIFIER:
-                    gen_identifier(currentItem->item, codeGen);
+                    genIdentifier(currentItem->item, codeGen);
                     break;
 
                 case INT_LITERAL:
@@ -1137,7 +1137,7 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
                 case MULTILINE_STRING_LITERAL:
                 case KW_VAL_TRUE:
                 case KW_VAL_FALSE:
-                    gen_literal(currentItem->item, codeGen);
+                    genLiteral(currentItem->item);
                     break;
 
                 default:
@@ -1153,17 +1153,17 @@ void gen_params(AstNode *node, CodeGenerator *codeGen)
  * @brief Generates code for an operator node (AST_OPERATOR).
  * @param node Pointer to the AST node representing an operator (+, -, *, /, <, >, etc.).
  */
-void gen_operator(AstNode *node, CodeGenerator *codeGen)
+void genOperator(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
     AstBin *data = (AstBin *)node->children;
 
     // Vyhodnoť ľavý operand (výsledok na zásobník)
-    gen_node(data->left, codeGen);
+    genNode(data->left, codeGen);
 
     // Vyhodnoť pravý operand (výsledok na zásobník)
-    gen_node(data->right, codeGen);
+    genNode(data->right, codeGen);
 
     // Aplikuj operátor
     switch (node->token.type)
@@ -1217,7 +1217,7 @@ void gen_operator(AstNode *node, CodeGenerator *codeGen)
     }
 }
 
-void gen_node_children(AstNode *node, CodeGenerator *codeGen)
+void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
 {
     if (!node) return;
 
@@ -1235,7 +1235,7 @@ void gen_node_children(AstNode *node, CodeGenerator *codeGen)
                 while (currentItem != NULL)
                 {
                     // printf("%s\n", astNodeTypeName(currentItem->item->type)); // test print
-                    gen_node(currentItem->item, codeGen);
+                    genNode(currentItem->item, codeGen);
 
                     currentItem = currentItem->next;
                 }
@@ -1253,13 +1253,13 @@ void gen_node_children(AstNode *node, CodeGenerator *codeGen)
                 if (nodeChildren->left)
                 {
                     // printf("%s\n", astNodeTypeName(nodeChildren->left->type));  // test print
-                    gen_node(nodeChildren->left, codeGen);
+                    genNode(nodeChildren->left, codeGen);
                 }
 
                 if (nodeChildren->right)
                 {
                     // printf("%s\n", astNodeTypeName(nodeChildren->right->type));  // test print
-                    gen_node(nodeChildren->right, codeGen);
+                    genNode(nodeChildren->right, codeGen);
                 }
             }
             break;

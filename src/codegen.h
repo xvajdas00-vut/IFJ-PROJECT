@@ -39,35 +39,35 @@ void generate(AstNode *astRoot);
  * @param node Pointer to the AST node to be processed.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_node(AstNode *node, CodeGenerator *codeGen);
+void genNode(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a class declaration node (AST_CLASS_DEC).
  * @param node Pointer to the AST node representing a class declaration.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_class_dec(AstNode *node, CodeGenerator *codeGen);
+void genClassDec(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a variable declaration node (AST_VAR_DEC).
  * @param node Pointer to the AST node representing a variable declaration.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_var_dec(AstNode *node, CodeGenerator *codeGen);
+void genVarDec(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a variable assignment node (AST_VAR_ASSIGN).
  * @param node Pointer to the AST node representing a variable assignment.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_var_assign(AstNode *node, CodeGenerator *codeGen);
+void genVarAssign(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a return statement node (AST_RETURN).
  * @param node Pointer to the AST node representing a return statement.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_return(AstNode *node, CodeGenerator *codeGen);
+void genReturn(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a literal node (AST_LITERAL).
@@ -75,98 +75,98 @@ void gen_return(AstNode *node, CodeGenerator *codeGen);
  * etc.).
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_literal(AstNode *node, CodeGenerator *codeGen);
+void genLiteral(AstNode *node);
 
 /**
  * @brief Generates code for a type node (AST_TYPE).
  * @param node Pointer to the AST node representing a data type.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_type(AstNode *node, CodeGenerator *codeGen);
+void genType(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an identifier node (AST_IDENTIFIER).
  * @param node Pointer to the AST node representing an identifier (variable, function, etc.).
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_identifier(AstNode *node, CodeGenerator *codeGen);
+void genIdentifier(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function declaration node (AST_FUN_DEC).
  * @param node Pointer to the AST node representing a function declaration.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_fun_dec(AstNode *node, CodeGenerator *codeGen);
+void genFunDec(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function setter node (AST_FUN_SET).
  * @param node Pointer to the AST node representing a setter function.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_fun_set(AstNode *node, CodeGenerator *codeGen);
+void genFunSet(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function getter node (AST_FUN_GET).
  * @param node Pointer to the AST node representing a getter function.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_fun_get(AstNode *node, CodeGenerator *codeGen);
+void genFunGet(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a function call node (AST_FUN_CALL).
  * @param node Pointer to the AST node representing a function call.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_fun_call(AstNode *node, CodeGenerator *codeGen);
+void genFunCall(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an if statement node (AST_IF_STMT).
  * @param node Pointer to the AST node representing an if statement.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_if_stmt(AstNode *node, CodeGenerator *codeGen);
+void genIfStmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an if-else statement node (AST_IF_ELSE_STMT).
  * @param node Pointer to the AST node representing an if-else statement.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_if_else_stmt(AstNode *node, CodeGenerator *codeGen);
+void genIfElseStmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an else statement node (AST_ELSE_STMT).
  * @param node Pointer to the AST node representing an else statement.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_else_stmt(AstNode *node, CodeGenerator *codeGen);
+void genElseStmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an IFJ built-in function node (AST_IFJ).
  * @param node Pointer to the AST node representing an IFJ built-in function (e.g., Ifj.write).
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_ifj(AstNode *node, CodeGenerator *codeGen);
+void genIfj(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a block node (AST_BLOCK).
  * @param node Pointer to the AST node representing a block of statements.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_block(AstNode *node, CodeGenerator *codeGen);
+void genBlock(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for a parameters node (AST_PARAMS).
  * @param node Pointer to the AST node representing a list of parameters in a function or call.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_params(AstNode *node, CodeGenerator *codeGen);
+void genParams(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an operator node (AST_OPERATOR).
  * @param node Pointer to the AST node representing an operator (+, -, *, /, <, >, etc.).
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_operator(AstNode *node, CodeGenerator *codeGen);
+void genOperator(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * Chooses the right structure (BinTree or SLList) for the AstNodeType.
@@ -174,6 +174,6 @@ void gen_operator(AstNode *node, CodeGenerator *codeGen);
  * @param astRoot Pointer to initialised AST node.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void gen_node_children(AstNode *node, CodeGenerator *codeGen);
+void genNodeChildren(AstNode *node, CodeGenerator *codeGen);
 
 #endif  // CODEGEN_H

@@ -3,7 +3,7 @@
  * @author Ondrej Prazak (xprazao00)
  * @brief symtable for IFJcode25
  *
- * @copyright Copyright (c) 2025
+ * @copyrigscope Copyrigscope (c) 2025
  *
  */
 
@@ -11,9 +11,11 @@
 
 #include "utils.h"
 
-struct Symbol *const TOMBSTONE = (struct Symbol *)1;
+/* --------------------------------------------------------------- */
+/* SYMTABLESTACK FUNCTIONS                                         */
+/* --------------------------------------------------------------- */
 
-SymTableStack *createSymTableStack(int initial_capacity)
+SymTableStack *symTableStackCreate(int initial_capacity)
 {
     SymTableStack *stack = malloc(sizeof(SymTableStack));
     if (!stack)
@@ -22,8 +24,8 @@ SymTableStack *createSymTableStack(int initial_capacity)
         exit(1);
     }
 
-    stack->tables = malloc(sizeof(HashTable *) * initial_capacity);
-    if (!stack->tables)
+    stack->scopes = malloc(sizeof(Scope *) * initial_capacity);
+    if (!stack->scopes)
     {
         free(stack);
         fprintf(stderr, "Allocation error\n");
@@ -35,39 +37,52 @@ SymTableStack *createSymTableStack(int initial_capacity)
     return stack;
 }
 
-void pushSymTable(SymTableStack *stack, HashTable *ht)
+void symTableStackPush(SymTableStack *stack, Scope *scope)
 {
     if (stack->top + 1 >= stack->capacity)
     {
-        int new_capacity = stack->capacity * 2;
-        HashTable **new_tables = realloc(stack->tables, sizeof(HashTable *) * new_capacity);
-        if (!new_tables)
+        int newCapacity = stack->capacity * 2;
+        Scope **newTables = realloc(stack->scopes, sizeof(Scope *) * newCapacity);
+        if (!newTables)
         {
             fprintf(stderr, "Allocation error\n");
             exit(1);
         }
-        stack->tables = new_tables;
-        stack->capacity = new_capacity;
+        stack->scopes = newTables;
+        stack->capacity = newCapacity;
     }
-    stack->tables[++stack->top] = ht;
+    stack->scopes[++stack->top] = scope;
 }
 
-HashTable *popSymTable(SymTableStack *stack)
+Scope *symTableStackPop(SymTableStack *stack)
 {
     if (stack->top < 0)
     {
         return NULL;
     }
-    return stack->tables[stack->top--];
+    return stack->scopes[stack->top--];
 }
 
-HashTable *getSymTableAt(SymTableStack *stack, int index)
+Scope *symTableStackGetScope(SymTableStack *stack, int index)
 {
     if (index < 0 || index > stack->top)
     {
         return NULL;
     }
-    return stack->tables[index];
+    return stack->scopes[index];
+}
+
+Symbol *symTableStackFindSymbol(SymTableStack *stack, char *name)
+{
+    for (int i = stack->top; i > -1; i--)
+    {
+        Symbol *sym = symTableStackFindSymbol(stack, name);
+        if (sym != NULL)
+        {
+            return sym;
+        }
+    }
+    return NULL;
 }
 
 void freeSymTableStack(SymTableStack *stack)
@@ -80,72 +95,51 @@ void freeSymTableStack(SymTableStack *stack)
     //     }
     // }
 
-    free(stack->tables);
+    free(stack->scopes);
     free(stack);
 }
 
-Symbol *searchSymbolInSymTableStack(SymTableStack *stack, char *name)
-{
-    for (int i = stack->top; i > -1; i--)
-    {
-        Symbol *sym = searchSymbolInSymTableStack(stack->tables[i], name);
-        if (sym != NULL)
-        {
-            return sym;
-        }
-    }
-    return NULL;
-}
+/* --------------------------------------------------------------- */
+/* SCOPE FUNCTIONS                                                 */
+/* --------------------------------------------------------------- */
 
-/**
- * @brief Creates (Hashtable *) of size
- *
- * @param size size of table
- * @return HashTable*
- */
-HashTable *createSymTable(int size)
+Scope *scopeCreate(int size)
 {
-    HashTable *ht = malloc(sizeof(HashTable));
-    if (!ht)
+    Scope *scope = malloc(sizeof(Scope));
+    if (!scope)
     {
         fprintf(stderr, "Allocation error\n");
         exit(1);
     }
 
-    ht->size = size;
-    ht->currentSize = 0;
-    ht->table = calloc(size, sizeof(Symbol *));
-    if (!ht->table)
+    scope->size = size;
+    scope->currentSize = 0;
+    scope->symbols = calloc(size, sizeof(Symbol *));
+    if (!scope->symbols)
     {
         fprintf(stderr, "Allocation error\n");
-        free(ht);
+        free(scope);
         exit(1);
     }
 
-    return ht;
+    return scope;
 }
 
-/**
- * @brief Doubles capacity of Hashtable
- *
- * @param ht hashtable
- * @return int
- */
-int symtableDoubleCapacity(HashTable *ht)
+int scopeDoubleCapacity(Scope *scope)
 {
-    int newSize = ht->size * 2;
+    int newSize = scope->size * 2;
 
     Symbol **newTable = calloc(newSize, sizeof(Symbol *));
     if (!newTable)
     {
         fprintf(stderr, "Allocation error\n");
-        free(ht->table);
+        free(scope->symbols);
         exit(1);
     }
 
-    for (int i = 0; i < ht->size; i++)
+    for (int i = 0; i < scope->size; i++)
     {
-        Symbol *sym = ht->table[i];
+        Symbol *sym = scope->symbols[i];
         if (sym != NULL && sym != TOMBSTONE)  // rehash valid symbols
         {
             unsigned int index = getHash(sym->name, newSize);
@@ -158,21 +152,14 @@ int symtableDoubleCapacity(HashTable *ht)
         }
     }
 
-    free(ht->table);
+    free(scope->symbols);
 
-    ht->table = newTable;
-    ht->size = newSize;
+    scope->symbols = newTable;
+    scope->size = newSize;
 
     return 0;
 }
 
-/**
- * @brief Get hash for a given string
- *
- * @param str receive hash for this string
- * @param size Specifies modulo of hash
- * @return int
- */
 int getHash(char *str, int size)
 {
     unsigned long hash = 5381;
@@ -185,44 +172,37 @@ int getHash(char *str, int size)
     return (unsigned int)(hash % size);
 }
 
-/**
- * @brief Insert/Update given symbol
- *
- * @param ht hashtable
- * @param sym symbol to Insert/Update
- * @return int
- */
-int symtableInsertSymbol(HashTable *ht, Symbol *sym)
+int scopeAddSymbol(Scope *scope, Symbol *sym)
 {
     if (!sym || !sym->name)
     {
         return -1;
     }
 
-    if (ht->currentSize + 1 > ht->size * 0.7)
+    if (scope->currentSize + 1 > scope->size * 0.7)
     {
-        if (symtableDoubleCapacity(ht) != 0)
+        if (scopeDoubleCapacity(scope) != 0)
         {
             return -1;
         }
     }
 
-    unsigned int index = getHash(sym->name, ht->size);
+    unsigned int index = getHash(sym->name, scope->size);
 
-    for (int i = 0; i < ht->size; i++)
+    for (int i = 0; i < scope->size; i++)
     {
-        unsigned int try = (index + i) % ht->size;
+        unsigned int try = (index + i) % scope->size;
 
-        if (ht->table[try] == NULL || ht->table[try] == TOMBSTONE)  // insert
+        if (scope->symbols[try] == NULL || scope->symbols[try] == TOMBSTONE)  // insert
         {
-            ht->table[try] = sym;
-            ht->currentSize++;
+            scope->symbols[try] = sym;
+            scope->currentSize++;
             return 0;
         }
 
-        if (strcmp(ht->table[try]->name, sym->name) == 0)  // update
+        if (strcmp(scope->symbols[try]->name, sym->name) == 0)  // update
         {
-            updateSymbol(ht->table[try], sym);
+            symbolUpdate(scope->symbols[try], sym);
             return 0;
         }
     }
@@ -230,102 +210,34 @@ int symtableInsertSymbol(HashTable *ht, Symbol *sym)
     return -1;
 }
 
-Symbol *searchSymbolInTable(HashTable *ht, char *name)
+int scopeRemoveSymbol(Scope *scope, char *name)
 {
-    if (ht == NULL || name == NULL)
-    {
-        return NULL;
-    }
-
-    unsigned int index = getHash(name, ht->size);
-
-    for (int i = 0; i < ht->size; i++)
-    {
-        unsigned int try = (index + i) % ht->size;
-
-        if (ht->table[try] == NULL)
-        {
-            return NULL;
-        }
-
-        if (ht->table[try] == TOMBSTONE)
-        {
-            // Může být dále v tabulce
-            continue;
-        }
-
-        if (strcmp(ht->table[try]->name, name) == 0)
-        {
-            return ht->table[try];
-        }
-    }
-
-    // symbol nenalezen
-    return NULL;
-}
-
-/**
- * @brief Delete and Unallocate given hashtable
- *
- * @param ht hashtable
- * @return int
- */
-int symtableDeleteTable(HashTable *ht)
-{
-    if (ht == NULL)
-    {
-        return -1;
-    }
-
-    for (int i = 0; i < ht->size; i++)
-    {
-        if (ht->table[i] != NULL && ht->table[i] != TOMBSTONE)  // free valid pointers
-        {
-            freeSymbol(ht->table[i]);
-        }
-    }
-
-    free(ht->table);
-    free(ht);
-
-    return 0;
-}
-
-/**
- * @brief Delete and Unallocate given symbol
- *
- * @param ht hashtable
- * @param name Delete symbol with this name
- * @return int
- */
-int symtableDeleteSymbol(HashTable *ht, char *name)
-{
-    if (ht == NULL || !name)
+    if (scope == NULL || !name)
     {
         return 1;
     }
 
-    unsigned int index = getHash(name, ht->size);
+    unsigned int index = getHash(name, scope->size);
 
-    for (int i = 0; i < ht->size; i++)
+    for (int i = 0; i < scope->size; i++)
     {
-        unsigned int try = (index + i) % ht->size;
+        unsigned int try = (index + i) % scope->size;
 
-        if (ht->table[try] == NULL)  // not found
+        if (scope->symbols[try] == NULL)  // not found
         {
             return 1;
         }
 
-        if (ht->table[try] == TOMBSTONE)  // can be found deeper
+        if (scope->symbols[try] == TOMBSTONE)  // can be found deeper
         {
             continue;
         }
 
-        if (strcmp(ht->table[try]->name, name) == 0)  // found
+        if (strcmp(scope->symbols[try]->name, name) == 0)  // found
         {
-            freeSymbol(ht->table[try]);
-            ht->table[try] = TOMBSTONE;
-            ht->currentSize--;
+            freeSymbol(scope->symbols[try]);
+            scope->symbols[try] = TOMBSTONE;
+            scope->currentSize--;
             return 0;
         }
     }
@@ -333,13 +245,84 @@ int symtableDeleteSymbol(HashTable *ht, char *name)
     return 1;
 }
 
-/**
- * @brief Update Symbol values
- *
- * @param dest input new values here
- * @param source get new values from here
- */
-void updateSymbol(Symbol *dest, Symbol *source)
+Symbol *scopeFindSymbol(Scope *scope, char *name)
+{
+    if (scope == NULL || name == NULL)
+    {
+        return NULL;
+    }
+
+    unsigned int index = getHash(name, scope->size);
+
+    for (int i = 0; i < scope->size; i++)
+    {
+        unsigned int try = (index + i) % scope->size;
+
+        if (scope->symbols[try] == NULL)
+        {
+            return NULL;
+        }
+
+        if (scope->symbols[try] == TOMBSTONE)
+        {
+            // Může být dále v tabulce
+            continue;
+        }
+
+        if (strcmp(scope->symbols[try]->name, name) == 0)
+        {
+            return scope->symbols[try];
+        }
+    }
+
+    // symbol nenalezen
+    return NULL;
+}
+
+int freeScope(Scope *scope)
+{
+    if (scope == NULL)
+    {
+        return -1;
+    }
+
+    for (int i = 0; i < scope->size; i++)
+    {
+        if (scope->symbols[i] != NULL && scope->symbols[i] != TOMBSTONE)  // free valid pointers
+        {
+            freeSymbol(scope->symbols[i]);
+        }
+    }
+
+    free(scope->symbols);
+    free(scope);
+
+    return 0;
+}
+
+/* --------------------------------------------------------------- */
+/* SYMBOL FUNCTIONS                                                */
+/* --------------------------------------------------------------- */
+
+Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int scopeID, int numOfParams)
+{
+    Symbol *new = malloc(sizeof(Symbol));
+    if (new == NULL)
+    {
+        fprintf(stderr, "Allocation error\n");
+        exit(1);
+    }
+
+    new->name = symbolGetUniqueName(name, scopeID);
+    new->expressionType = type;
+    new->kind = kind;
+    new->scopeID = scopeID;
+    new->numOfParams = numOfParams;
+
+    return new;
+}
+
+void symbolUpdate(Symbol *dest, Symbol *source)
 {
     if (dest != NULL && source != NULL)
     {
@@ -350,21 +333,7 @@ void updateSymbol(Symbol *dest, Symbol *source)
     }
 }
 
-/**
- * @brief Update Symbol->type
- *
- * @param dest input new value here
- * @param type new type
- */
-void updateSymbolType(Symbol *dest, ExprType type)
-{
-    if (dest != NULL)
-    {
-        dest->expressionType = type;
-    }
-}
-
-char *getUniqueName(char *name, int scopeID)
+char *symbolGetUniqueName(char *name, int scopeID)
 {
     size_t newAllocation = strlen(name) + 1 /* '_' */ + 11 /* int(decimal size) */ + 1 /* '\0' */;
 
@@ -380,41 +349,6 @@ char *getUniqueName(char *name, int scopeID)
     return newName;
 }
 
-/**
- * @brief Creates a new Symbol
- *
- * @param name
- * @param type
- * @param kind
- * @param scope
- * @param lineOfCode
- * @param numOfParams
- * @return Symbol*
- */
-Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scopeID, int lineOfCode,
-                     int numOfParams)
-{
-    Symbol *new = malloc(sizeof(Symbol));
-    if (new == NULL)
-    {
-        fprintf(stderr, "Allocation error\n");
-        exit(1);
-    }
-
-    new->name = getUniqueName(name, scopeID);
-    new->expressionType = type;
-    new->kind = kind;
-    new->scopeID = scopeID;
-    new->numOfParams = numOfParams;
-
-    return new;
-}
-
-/**
- * @brief Delete and Unallocate given symbol
- *
- * @param symbol Delete this symbol
- */
 void freeSymbol(Symbol *symbol)
 {
     if (symbol != NULL)

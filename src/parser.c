@@ -102,17 +102,18 @@ void tokenDeepCopy(Token* src, Token* dst)
  * @param scanner - pointer to Scanner state
  * @return Parser* - pointer to initialized Parser struct
  */
-Parser* parserInit(Scanner* scanner)
+Parser* parserInit(Scanner* scanner, SymTableStack* symStack)
 {
     Parser* parser = malloc(sizeof(Parser));
 
     if (!parser) errorExit(INTERNAL_ERROR, "Unable to allocate space for Parser", 0, NULL);
 
     parser->scanner = scanner;
+    parser->symStack = symStack;
     parser->lookAhead.type = NONE;
     parser->current.type = NONE;
-
     parser->root = NULL;
+
     return parser;
 }
 
@@ -514,6 +515,8 @@ AstNode* parseClassDec(Parser* parser)
 
     AstNode* node = astCreateNode(AST_CLASS_DEC);
     tokenDeepCopy(&parser->current, &node->token);
+    Symbol* symbol = symbolCreate(node->token.value->stringVal, !TYPE_BOOL, SYM_CLASS, 0, 0);
+    scopeAddSymbol(parser->symStack->scopes[0], symbol);
     AstBin* children = node->children;
     children->right = parseBlock(parser);
     return node;
@@ -533,8 +536,7 @@ AstNode* parseBlock(Parser* parser)
                   &parser->current);
 
     AstNode* node = astCreateNode(AST_BLOCK);
-    AstN* children = node->children;
-    parseStList(parser, children->childrenList);
+    parseStList(parser, ((AstN*)node->children)->childrenList);
 
     printf("\n PARSE BLOCK END PART\n");
     parserAdvance(parser);
@@ -648,7 +650,13 @@ AstNode* parseFunDec(Parser* parser)
 
     AstNode* node = astCreateNode(AST_FUN_DEC);
     tokenDeepCopy(&parser->current, &node->token);
+
+    Symbol* funSym = symTableStackFindSymbol(parser->symStack, node->token.value->stringVal);
+
+    Symbol* symbol = symbolCreate(node->token.value->stringVal, !TYPE_BOOL, SYM_CLASS, 0, 0);
     AstBin* children = node->children;
+    int top = parser->symStack->top;
+
     parserLookAhead(parser);
     switch (parser->lookAhead.type)
     {
@@ -660,6 +668,12 @@ AstNode* parseFunDec(Parser* parser)
             {
                 children->left = parseParams(parser);
             }
+            // AstN* paramsChildren = children->left->children;
+            if (funSym)
+                if (funSym->numOfParams == ((AstN*)children->left->children)->childrenList->count)
+                    errorExit(SEM_REDEF, "Conflicting declaration of function", node->token.line,
+                              &node->token);
+            scopeAddSymbol(parser->symStack->scopes[top], symbol);
 
             parserAdvance(parser);
             if (!parserValidate(parser, RPAR))
@@ -674,7 +688,6 @@ AstNode* parseFunDec(Parser* parser)
             break;
         case ASSIGN:
             AstNode* params = astCreateNode(AST_PARAMS);
-            AstN* paramschildren = params->children;
             children->left = params;
 
             parserAdvance(parser);  // consume ASSIGN
@@ -691,7 +704,14 @@ AstNode* parseFunDec(Parser* parser)
 
             AstNode* leaf = astCreateNode(AST_IDENTIFIER);
             tokenDeepCopy(&parser->current, &leaf->token);
-            listAppend(paramschildren->childrenList, leaf);
+            // Symbol* funSym = searchSymbolInTable(parser->hashTablbe,
+            // leaf->token.value->stringVal); if (funSym)
+            //     errorExit(SEM_REDEF, "Redefining parameters", leaf->token.line, &leaf->token);
+            //
+            Symbol* symbol =
+                symbolCreate(leaf->token.value->stringVal, !TYPE_BOOL, SYM_CLASS, 0, 0);
+            if (symbol) scopeAddSymbol(parser->symStack->scopes[top], symbol);
+            listAppend(((AstN*)params->children)->childrenList, leaf);
 
             parserAdvance(parser);
             if (!parserValidate(parser, RPAR))
@@ -732,7 +752,6 @@ AstNode* parseParams(Parser* parser)
                 listAppend(children->childrenList, leaf);
                 parserLookAhead(parser);
                 if (parser->lookAhead.type == COMMA) parserAdvance(parser);
-
                 break;
 
             default:
@@ -813,9 +832,15 @@ AstNode* parseVarDec(Parser* parser)
     if (!parserValidate(parser, IDENTIFIER) && !parserValidate(parser, GLOBAL_IDENTIFIER))
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected id after 'var'", parser->current.line,
                   &parser->current);
+    int top = parser->symStack->top;
 
     AstNode* leaf = astCreateNode(AST_VAR_DEC);
     tokenDeepCopy(&parser->current, &leaf->token);
+    Symbol* funSym = symTableStackFindSymbol(parser->symStack, leaf->token.value->stringVal);
+    if (funSym) errorExit(SEM_REDEF, "Redefining parameters", leaf->token.line, &leaf->token);
+
+    Symbol* symbol = symbolCreate(leaf->token.value->stringVal, !TYPE_BOOL, SYM_CLASS, 0, 0);
+    scopeAddSymbol(parser->symStack->scopes[top], symbol);
 
     parserAdvance(parser);
     if (!parserValidate(parser, EOL))
@@ -1026,17 +1051,14 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
 AstNode* reduceExpression(AstStack* stack)
 {
     if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
     if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
 
     if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-
     AstNode* left = astStackPop(stack);
     if (!left) errorExit(SYNTAX_ERROR, "Reduce: Missing left operand", 0, NULL);
 
@@ -1051,12 +1073,10 @@ AstNode* reduceExpression(AstStack* stack)
 AstNode* reduceNot(AstStack* stack)
 {
     if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
     if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing NOT operator", 0, NULL);
 

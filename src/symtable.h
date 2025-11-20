@@ -3,17 +3,20 @@
  * @author Ondrej Prazak (xprazao00)
  * @brief symtable for IFJcode25
  *
- * @copyright Copyright (c) 2025
+ * @copyrigscope Copyrigscope (c) 2025
  *
  */
+
+#ifndef SYMTABLE_H
+#define SYMTABLE_H
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "parser.h"
-extern struct Symbol *const TOMBSTONE;
-
+#define TOMBSTONE ((Symbol *)1)
+#define INITIAL_CAPACITY_STACK 32
+#define INITIAL_CAPACITY_HASH 64
 typedef enum
 {
     SYM_VAR,
@@ -23,7 +26,16 @@ typedef enum
     SYM_CONST,
 } SymbolKind;
 
-typedef struct Symbol
+typedef enum
+{
+    TYPE_INT = 1 << 0,     // 00001 // 1
+    TYPE_STRING = 1 << 1,  // 00010 // 2
+    TYPE_FLOAT = 1 << 2,   // 00100 // 4
+    TYPE_NULL = 1 << 3,    // 01000 // 8
+    TYPE_BOOL = 1 << 4     // 10000 // 16
+} ExprType;
+
+typedef struct
 {
     char *name;
     SymbolKind kind;
@@ -32,63 +44,99 @@ typedef struct Symbol
     int numOfParams;
 } Symbol;
 
-typedef struct HashTable
+/**
+ * @brief One table/list of symbols, scope u can say
+ *
+ */
+typedef struct Scope
 {
-    Symbol **table;
+    Symbol **symbols;
     int size;
     int currentSize;
     int currentScopeID;
-} HashTable;
+} Scope;
 
-typedef struct SymTableStack {
-    HashTable **tables;
+/**
+ * @brief Main Structure holding all tables(lists)
+ *
+ */
+typedef struct SymTableStack
+{
+    Scope **scopes;
     int capacity;
     int top;
 } SymTableStack;
+
+// TODO funkce ktere se nebudou pouzivat mimo symtable.c tady byt nemusi (ale muzou)
+// TODO zkontrolovat implementaci funkci zda funguji
+// TODO symtablestackPOP/PUSH by mel ridit logiku scopes, myslim ze by to usetrilo manipulaci v
+// prseru a schovalo pro nej nepotrebnou logiku kdyby neco napis Ksnapeek
+
+/* --------------------------------------------------------------- */
+/* SYMTABLESTACK FUNCTIONS                                         */
+/* --------------------------------------------------------------- */
+
 /**
  * @brief Create Symtable Stack
  * @param initial_capacity set table count capacity
- * 
+ *
  */
-SymTableStack *createSymTableStack(int initial_capacity);
+SymTableStack *symTableStackCreate(int initial_capacity);
+
 /**
- *  @brief Push hashtable/symtable on top of symtableStack
+ *  @brief Push Scope/symtable on top of symtableStack
  *  @param stack stack to insert to
- *  @param ht table to insert
+ *  @param scope table to insert
  */
-void pushSymTable(SymTableStack *stack, HashTable *ht);
+void symTableStackPush(SymTableStack *stack, Scope *scope);
+
 /**
- * @brief Deletes top of stack
+ * @brief Deletes top scope on stack
  * @param stack
  */
-HashTable* popSymTable(SymTableStack *stack);
+Scope *symTableStackPop(SymTableStack *stack);
+
 /**
- * @brief returns symtable at specified index(scope depth)
- * @param stack 
+ * @brief returns Scope at specified index(scope depth)
+ * @param stack
  * @param index
  */
-HashTable* getSymTableAt(SymTableStack *stack, int index);
+Scope *symTableStackGetScope(SymTableStack *stack, int index);
+
+/**
+ * @brief  Searches Symbol in all scopes that are in stack
+ *
+ * @param stack - SymTableStack struct
+ * @param name - name of symbol to find
+ * @return Symbol* found symbol, null if not in table
+ */
+Symbol *symTableStackFindSymbol(SymTableStack *stack, char *name);
+
 /**
  * @brief Unallocate SymTableStack structure
- * @param stack  
+ * @param stack
  */
 void freeSymTableStack(SymTableStack *stack);
 
-/**
- * @brief Creates (Hashtable *) of size
- *
- * @param size size of table
- * @return HashTable*
- */
-HashTable *createSymTable(int size);
+/* --------------------------------------------------------------- */
+/* SCOPE FUNCTIONS                                                 */
+/* --------------------------------------------------------------- */
 
 /**
- * @brief Doubles capacity of Hashtable
+ * @brief Creates (Scope *) of size
  *
- * @param ht hashtable
+ * @param size size of table
+ * @return Scope*
+ */
+Scope *scopeCreate(int size);
+
+/**
+ * @brief Doubles capacity of Scope
+ *
+ * @param scope Scope
  * @return int
  */
-int symtableDoubleCapacity(HashTable *ht);
+int scopeDoubleCapacity(Scope *scope);
 
 /**
  * @brief Get hash for a given string
@@ -102,62 +150,39 @@ int getHash(char *str, int size);
 /**
  * @brief Insert/Update given symbol
  *
- * @param ht hashtable
+ * @param scope Scope
  * @param sym symbol to Insert/Update
  * @return int
  */
-int symtableInsertSymbol(HashTable *ht, Symbol *sym);
-
-/**
- * @brief Delete and Unallocate given hashtable
- *
- * @param ht hashtable
- * @return int
- */
-int symtableDeleteTable(HashTable *ht);
+int scopeAddSymbol(Scope *scope, Symbol *sym);
 
 /**
  * @brief Delete and Unallocate given symbol
  *
- * @param ht hashtable
+ * @param scope Scope
  * @param name Delete symbol with this name
  * @return int
  */
-int symtableDeleteSymbol(HashTable *ht, char *name);
+int scopeRemoveSymbol(Scope *scope, char *name);
 
 /**
- * @brief Update Symbol values
- *
- * @param dest input new values here
- * @param src get new values from here
+ * @brief
+ * @param scope search this table
+ * @param name find item with this name
  */
-void updateSymbol(Symbol *dest, Symbol *src);
-
-
+Symbol *scopeFindSymbol(Scope *scope, char *name);
 
 /**
- * @brief Update Symbol->type
+ * @brief Delete and Unallocate given Scope
  *
- * @param dest input new value here
- * @param type new type
+ * @param scope Scope
+ * @return int
  */
-void updateSymbolType(Symbol *dest, ExprType type);
+int freeScope(Scope *scope);
 
-/**
- * @brief Update Symbol->num_of_params
- *
- * @param dest input new value here
- * @param numOfParams new nums_of_params
- */
-void updateSymbolParamsCount(Symbol *dest, int numOfParams);
-
-/**
- * @brief Update Symbol->lineOfCode
- *
- * @param dest input new value here
- * @param lineOfCode new lineOfCode
- */
-void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
+/* --------------------------------------------------------------- */
+/* SYMBOL FUNCTIONS                                                */
+/* --------------------------------------------------------------- */
 
 /**
  * @brief Creates a new Symbol
@@ -170,8 +195,24 @@ void updateSymbolLineOfCode(Symbol *dest, int lineOfCode);
  * @param numOfParams Symbol->numOfParams
  * @return Symbol*
  */
-Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope, int lineOfCode,
-                     int numOfParams);
+Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int scope, int numOfParams);
+
+/**
+ * @brief Update Symbol values
+ *
+ * @param dest input new values here
+ * @param src get new values from here
+ */
+void symbolUpdate(Symbol *dest, Symbol *src);
+
+/**
+ * @brief //TODO DOPSAT POPIS
+ *
+ * @param name
+ * @param scopeID
+ * @return char*
+ */
+char *symbolGetUniqueName(char *name, int scopeID);
 
 /**
  * @brief Delete and Unallocate given symbol
@@ -179,10 +220,4 @@ Symbol *createSymbol(char *name, ExprType type, SymbolKind kind, int scope, int 
  * @param symbol Delete this symbol
  */
 void freeSymbol(Symbol *symbol);
-
-/**
- * @brief 
- * @param ht search this table
- * @param name find item with this name
- */
-Symbol *searchSymbolInTable(HashTable *ht, char *name);
+#endif  // SYMTABLE_H

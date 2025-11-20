@@ -15,7 +15,6 @@
 
 #include "codegen.h"
 #include "error.h"
-#include "symtable.h"
 #include "parser.h"
 #include "scanner.h"
 #include "utils.h"  // delete before final check leave now for testing etc
@@ -26,7 +25,7 @@ int main(int argc, char const* argv[])
     {
         Scanner* scanner = malloc(sizeof(Scanner));
         FILE* source = stdin;
-        HashTable * symTable = createSymTable(64);
+        SymTableStack* symStack = symTableStackCreate(INITIAL_CAPACITY_STACK);
 
         if (!source)
         {
@@ -35,7 +34,7 @@ int main(int argc, char const* argv[])
         }
 
         initScanner(scanner, source);
-        Parser* parser = parserInit(scanner);
+        Parser* parser = parserInit(scanner, symStack);
 
         readPrologue(scanner);
         if (!scanner->prologueRead)
@@ -53,7 +52,7 @@ int main(int argc, char const* argv[])
 
         astDispose(parser->root);
 
-        symtableDeleteTable(symTable);
+        freeSymTableStack(symStack);
         free(parser);
         free(scanner);
         fclose(source);
@@ -64,12 +63,12 @@ int main(int argc, char const* argv[])
         int prefix[128] = {0};  // in main or root call
         Scanner* scanner = malloc(sizeof(Scanner));
         FILE* source = fopen(argv[argc - 1], "r");
+        SymTableStack* symStack = symTableStackCreate(INITIAL_CAPACITY_STACK);
 
         if (!source) errorExit(INTERNAL_ERROR, "Couldnt open source file", 0, NULL);
 
         initScanner(scanner, source);
-        // readPrologue(scanner);
-        Parser* parser = parserInit(scanner);
+        Parser* parser = parserInit(scanner, symStack);
 
         if (strcmp(argv[argc - 2], "--test-scanner") == 0)
         {

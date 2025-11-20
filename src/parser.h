@@ -18,6 +18,7 @@
 #include <stdio.h>
 
 #include "scanner.h"
+#include "symtable.h"
 
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
@@ -88,15 +89,6 @@ typedef enum
     AST_OPERATOR
 } AstNodeType;
 
-typedef enum
-{
-    TYPE_INT = 1 << 0,     // 00001 // 1
-    TYPE_STRING = 1 << 1,  // 00010 // 2
-    TYPE_FLOAT = 1 << 2,   // 00100 // 4
-    TYPE_NULL = 1 << 3,    // 01000 // 8
-    TYPE_BOOL = 1 << 4     // 10000 // 16
-} ExprType;
-
 /**
  * @brief Default type of node
  *
@@ -137,6 +129,7 @@ typedef struct
 typedef struct
 {
     Scanner* scanner;
+    SymTableStack* symStack;
     Token current;
     Token lookAhead;
     AstNode* root;
@@ -196,7 +189,7 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType);
  * @param parser is pointer to uninitialized struct Parser
  * @param scanner pointer to initialized struct Scanner
  */
-Parser* parserInit(Scanner* scanner);
+Parser* parserInit(Scanner* scanner, SymTableStack* symStack);
 
 /**
  * @brief load of next token to parser
