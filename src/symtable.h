@@ -86,9 +86,9 @@ SymTableStack *symTableStackCreate(int initial_capacity);
 /**
  *  @brief Push Scope/symtable on top of symtableStack
  *  @param stack stack to insert to
- *  @param scope table to insert
+ * 
  */
-void symTableStackPush(SymTableStack *stack, Scope *scope);
+void symTableStackPush(SymTableStack *stack);
 
 /**
  * @brief Deletes top scope on stack

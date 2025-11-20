@@ -37,8 +37,10 @@ SymTableStack *symTableStackCreate(int initial_capacity)
     return stack;
 }
 
-void symTableStackPush(SymTableStack *stack, Scope *scope)
+void symTableStackPush(SymTableStack *stack)
 {
+    Scope * newScope = scopeCreate(16);
+
     if (stack->top + 1 >= stack->capacity)
     {
         int newCapacity = stack->capacity * 2;
@@ -51,7 +53,7 @@ void symTableStackPush(SymTableStack *stack, Scope *scope)
         stack->scopes = newTables;
         stack->capacity = newCapacity;
     }
-    stack->scopes[++stack->top] = scope;
+    stack->scopes[++stack->top] = newScope;
 }
 
 Scope *symTableStackPop(SymTableStack *stack)
