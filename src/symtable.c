@@ -76,7 +76,7 @@ Symbol *symTableStackFindSymbol(SymTableStack *stack, char *name)
 {
     for (int i = stack->top; i > -1; i--)
     {
-        Symbol *sym = symTableStackFindSymbol(stack, name);
+        Symbol *sym = scopeFindSymbol(stack->scopes[i], name);
         if (sym != NULL)
         {
             return sym;
