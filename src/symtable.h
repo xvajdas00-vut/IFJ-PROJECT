@@ -94,7 +94,7 @@ void symTableStackPush(SymTableStack *stack);
  * @brief Deletes top scope on stack
  * @param stack
  */
-Scope *symTableStackPop(SymTableStack *stack);
+void symTableStackPop(SymTableStack *stack);
 
 /**
  * @brief returns Scope at specified index(scope depth)

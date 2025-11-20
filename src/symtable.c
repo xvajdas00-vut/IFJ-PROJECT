@@ -56,13 +56,13 @@ void symTableStackPush(SymTableStack *stack)
     stack->scopes[++stack->top] = newScope;
 }
 
-Scope *symTableStackPop(SymTableStack *stack)
+void symTableStackPop(SymTableStack *stack)
 {
     if (stack->top < 0)
     {
-        return NULL;
+        return;
     }
-    return stack->scopes[stack->top--];
+    freeScope(stack->scopes[stack->top--]);
 }
 
 Scope *symTableStackGetScope(SymTableStack *stack, int index)
@@ -96,7 +96,7 @@ void freeSymTableStack(SymTableStack *stack)
     //         symtableDeleteTable(stack->tables[i]);
     //     }
     // }
-
+    
     free(stack->scopes);
     free(stack);
 }
