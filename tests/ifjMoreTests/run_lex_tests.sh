@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs all semantic tests located in exampleCodesIFJ25/sem_tests.
+# Runs all lex tests located in exampleCodesIFJ25/lex_tests.
 # Expected exit code is encoded in the filename as the number after the last
 # underscore (e.g., foo_4.txt -> expects exit 4). Each test file is fed to
 # ./project via standard input so no temporary copies are needed.
@@ -7,7 +7,7 @@
 set -u
 
 TEST_DIR="exampleCodesIFJ25/lex_tests"
-PROJECT_BIN="./bin"
+PROJECT_BIN="../src/compiler"
 
 # timeout per test (format accepted by `timeout`, e.g., 5s). Set TEST_TIMEOUT=0 to disable.
 TEST_TIMEOUT="${TEST_TIMEOUT:-5s}"

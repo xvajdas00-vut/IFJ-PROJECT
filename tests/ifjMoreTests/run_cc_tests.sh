@@ -5,7 +5,7 @@
 set -u
 # required variables
 TEST_DIR="exampleCodesIFJ25/codegen_tests"
-PROJECT_BIN="./bin"
+PROJECT_BIN="../src/compiler"
 INTERPRETER_BIN="./tools/ic25int-linux-x86_64"
 OUT_FILE="./tools/output.ifjcode25"
 

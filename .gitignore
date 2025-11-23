@@ -11,3 +11,6 @@
 # Mac/Linux swap / temp
 *.swp
 *.DS_Store
+
+# Windows Alternate Data Streams
+*:Zone.Identifier
