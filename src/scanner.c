@@ -147,7 +147,7 @@ TokenType identifyKeyword(const char *string)
 static int processEscape(Scanner *scanner, char **buffer, size_t *buffCapacity, size_t *strLen)
 {
     int character = fgetc(scanner->source);
-    char escaped = 0;
+    unsigned char escaped = 0;
 
     switch (character)
     {
@@ -180,7 +180,14 @@ static int processEscape(Scanner *scanner, char **buffer, size_t *buffCapacity, 
 
             if (value1 == -1 || value2 == -1) return 1;
 
-            escaped = (char)(value1 * 16 + value2);
+            escaped = (unsigned char)(value1 * 16 + value2);
+
+            if (escaped > 0x7F)
+            {
+                // hex escape out of ASCII range
+                return 1;
+            }
+
             break;
         }
         default:
@@ -244,6 +251,20 @@ static int readString(Scanner *scanner, Token *token)
                 free(buffer);
                 return 1;
             }
+            continue;
+        }
+        else if ((unsigned char)character < 32)
+        {
+            // Newline is allowed ONLY as an escape - "\n"
+            if (character == '\n')
+            {
+                free(buffer);
+                return 1;   // literal newline inside string (error)
+            }
+
+            // Other control chars - lex error
+            free(buffer);
+            return 1;
         }
         else
         {
@@ -446,41 +467,27 @@ static int readNumber(Scanner *scanner, Token *token, int firstChar)
         else if (character == 'e' || character == 'E')
         {
             isFloat = true;
-            if (strLen >= buffCapacity - 1)
-            {
-                buffCapacity *= 2;
-                char *newBuff = (char *)realloc(buffer, buffCapacity);
-                if (!newBuff)
-                {
-                    free(buffer);
-                    return 1;
-                }
-                buffer = newBuff;
-            }
-            buffer[strLen++] = (char)character;
+    buffer[strLen++] = character;
 
-            // Check for optional sign
-            int sign = fgetc(scanner->source);
-            if (sign == '+' || sign == '-')
-            {
-                if (strLen >= buffCapacity - 1)
-                {
-                    buffCapacity *= 2;
-                    char *newBuff = (char *)realloc(buffer, buffCapacity);
-                    if (!newBuff)
-                    {
-                        free(buffer);
-                        return 1;
-                    }
-                    buffer = newBuff;
-                }
-                buffer[strLen++] = (char)sign;
-            }
-            else
-            {
-                ungetc(sign, scanner->source);
-            }
-            continue;
+    int sign = fgetc(scanner->source);
+    if (sign == '+' || sign == '-')
+    {
+        buffer[strLen++] = sign;
+    }
+    else
+    {
+        ungetc(sign, scanner->source);
+    }
+
+    int next = fgetc(scanner->source);
+    if (!isdigit(next))
+    {
+        free(buffer);
+        return 1;   // INVALID EXPONENT → lexical error
+    }
+
+    buffer[strLen++] = next;
+    continue;
         }
         else
         {
@@ -509,12 +516,6 @@ static int readNumber(Scanner *scanner, Token *token, int firstChar)
         return 1;
     }
 
-    // Check for leading zeros
-    if (!isHex && !isFloat && strLen > 1 && buffer[0] == '0')
-    {
-        free(buffer);
-        return 1;
-    }
 
     buffer[strLen] = '\0';
 
@@ -812,7 +813,6 @@ int getRawToken(Scanner *scanner, Token *token)
                 else
                 {
                     ungetc(next2, scanner->source);
-                    ungetc(next1, scanner->source);
                     // Empty string
                     token->type = STRING_LITERAL;
                     token->value = allocTokenValue();
