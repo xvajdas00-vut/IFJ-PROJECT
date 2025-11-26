@@ -82,7 +82,7 @@ void genLiteral(AstNode *node);
  * @param node Pointer to the AST node representing a data type.
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
-void genType(AstNode *node, CodeGenerator *codeGen);
+void genType(AstNode *node);
 
 /**
  * @brief Generates code for an identifier node (AST_IDENTIFIER).
@@ -139,6 +139,8 @@ void genIfElseStmt(AstNode *node, CodeGenerator *codeGen);
  * @param codeGen Pointer to initialised CodeGenerator struct.
  */
 void genElseStmt(AstNode *node, CodeGenerator *codeGen);
+
+void genWhileStmt(AstNode *node, CodeGenerator *codeGen);
 
 /**
  * @brief Generates code for an IFJ built-in function node (AST_IFJ).

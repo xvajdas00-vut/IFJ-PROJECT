@@ -73,6 +73,7 @@ int main(int argc, char const* argv[])
             errorExit(INTERNAL_ERROR, "Failed to create symbol table", 0, NULL);
         }
 
+        symTableStackPush(symStack);
         initScanner(scanner, source);
 
         // Prológ import "ifj25" for Ifj
@@ -184,6 +185,9 @@ int main(int argc, char const* argv[])
         else if (strcmp(argv[argc - 2], "--test-parser") == 0)
         {
             SymTableStack* symStack = symTableStackCreate(INITIAL_CAPACITY_STACK);
+
+            symTableStackPush(symStack);
+
             if (!symStack)
             {
                 disposeScanner(scanner);
@@ -232,6 +236,9 @@ int main(int argc, char const* argv[])
         else if (strcmp(argv[argc - 2], "--test-codegen") == 0)
         {
             SymTableStack* symStack = symTableStackCreate(INITIAL_CAPACITY_STACK);
+
+            symTableStackPush(symStack);
+
             if (!symStack)
             {
                 disposeScanner(scanner);

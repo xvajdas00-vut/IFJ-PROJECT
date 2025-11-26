@@ -1,0 +1,242 @@
+
+ PARSE PROGRAM
+
+ PARSE CLASS DEC
+Token: N/A	Type: KW_CLASS	Line: 2
+Token: Program	Type: IDENTIFIER	Line: 2
+
+ PARSE BLOCK
+Token: NULL	Type: LCURLY	Line: 2
+Token: NULL	Type: EOL	Line: 2
+
+ PARSE STATMENT LIST
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_STATIC	Line: 3
+
+ PARSE FUN DEC
+Token: N/A	Type: KW_STATIC	Line: 3
+Token: main	Type: IDENTIFIER	Line: 3
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: LPAR	Line: 3
+Token: NULL	Type: LPAR	Line: 3
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RPAR	Line: 3
+Token: NULL	Type: RPAR	Line: 3
+
+ PARSE BLOCK
+Token: NULL	Type: LCURLY	Line: 3
+Token: NULL	Type: EOL	Line: 3
+
+ PARSE STATMENT LIST
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 4
+
+ PARSE VAR DEC
+Token: N/A	Type: KW_VAR	Line: 4
+Token: s1	Type: IDENTIFIER	Line: 4
+Token: NULL	Type: EOL	Line: 4
+
+PARSER LOOK AHEAD ---> Token: s1	Type: IDENTIFIER	Line: 5
+
+ PARSE VAR ASSIGN
+Token: s1	Type: IDENTIFIER	Line: 5
+Token: NULL	Type: ASSIGN	Line: 5
+
+PARSER LOOK AHEAD ---> Token: Hello	Type: STRING_LITERAL	Line: 5
+Token: Hello	Type: STRING_LITERAL	Line: 5
+
+PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: EOL	Line: 5
+
+GET PRECEDENCE SYMBOL
+Token: Hello	Type: STRING_LITERAL	Line: 5
+
+18, 0, -1
+
+PUSH
+Token: Hello	Type: STRING_LITERAL	Line: 5
+Token: NULL	Type: EOL	Line: 5
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 6
+
+END ---------------- PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 6
+
+ PARSE VAR DEC
+Token: N/A	Type: KW_VAR	Line: 6
+Token: s2	Type: IDENTIFIER	Line: 6
+Token: NULL	Type: EOL	Line: 6
+
+PARSER LOOK AHEAD ---> Token: s2	Type: IDENTIFIER	Line: 7
+
+ PARSE VAR ASSIGN
+Token: s2	Type: IDENTIFIER	Line: 7
+Token: NULL	Type: ASSIGN	Line: 7
+
+PARSER LOOK AHEAD ---> Token:  World	Type: STRING_LITERAL	Line: 7
+Token:  World	Type: STRING_LITERAL	Line: 7
+
+PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: EOL	Line: 7
+
+GET PRECEDENCE SYMBOL
+Token:  World	Type: STRING_LITERAL	Line: 7
+
+18, 0, -1
+
+PUSH
+Token:  World	Type: STRING_LITERAL	Line: 7
+Token: NULL	Type: EOL	Line: 7
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 8
+
+END ---------------- PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_VAR	Line: 8
+
+ PARSE VAR DEC
+Token: N/A	Type: KW_VAR	Line: 8
+Token: s3	Type: IDENTIFIER	Line: 8
+Token: NULL	Type: EOL	Line: 8
+
+PARSER LOOK AHEAD ---> Token: s3	Type: IDENTIFIER	Line: 9
+
+ PARSE VAR ASSIGN
+Token: s3	Type: IDENTIFIER	Line: 9
+Token: NULL	Type: ASSIGN	Line: 9
+
+PARSER LOOK AHEAD ---> Token: s1	Type: IDENTIFIER	Line: 9
+Token: s1	Type: IDENTIFIER	Line: 9
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: PLUS	Line: 9
+
+PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: PLUS	Line: 9
+
+GET PRECEDENCE SYMBOL
+Token: s1	Type: IDENTIFIER	Line: 9
+
+18, 0, -1
+
+PUSH
+Token: s1	Type: IDENTIFIER	Line: 9
+Token: NULL	Type: PLUS	Line: 9
+
+PARSER LOOK AHEAD ---> Token: s2	Type: IDENTIFIER	Line: 9
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: PLUS	Line: 9
+
+18, 7, -1
+
+PUSH
+Token: NULL	Type: PLUS	Line: 9
+Token: s2	Type: IDENTIFIER	Line: 9
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: EOL	Line: 9
+
+GET PRECEDENCE SYMBOL
+Token: NULL	Type: PLUS	Line: 9
+Token: s2	Type: IDENTIFIER	Line: 9
+
+7, 0, -1
+
+PUSH
+Token: s2	Type: IDENTIFIER	Line: 9
+Token: NULL	Type: EOL	Line: 9
+
+PARSER LOOK AHEAD ---> Token: __d	Type: GLOBAL_IDENTIFIER	Line: 10
+
+REDUCE
+
+END ---------------- PARSE EXPRESSION
+
+PARSER LOOK AHEAD ---> Token: __d	Type: GLOBAL_IDENTIFIER	Line: 10
+
+ PARSE VAR ASSIGN
+Token: __d	Type: GLOBAL_IDENTIFIER	Line: 10
+Token: NULL	Type: ASSIGN	Line: 10
+
+PARSER LOOK AHEAD ---> Token: N/A	Type: KW_IFJ	Line: 10
+
+PARSER IFJ
+Token: N/A	Type: KW_IFJ	Line: 10
+Token: NULL	Type: DOT	Line: 10
+Token: write	Type: IDENTIFIER	Line: 10
+
+PARSE FUN CALL
+Token: NULL	Type: LPAR	Line: 10
+
+PARSE PARAMS
+
+PARSER LOOK AHEAD ---> Token: s3	Type: IDENTIFIER	Line: 10
+Token: s3	Type: IDENTIFIER	Line: 10
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RPAR	Line: 10
+Token: NULL	Type: RPAR	Line: 10
+Token: NULL	Type: EOL	Line: 10
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RCURLY	Line: 11
+
+ PARSE BLOCK END PART
+Token: NULL	Type: RCURLY	Line: 11
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: EOL	Line: 11
+Token: NULL	Type: EOL	Line: 11
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: RCURLY	Line: 12
+
+ PARSE BLOCK END PART
+Token: NULL	Type: RCURLY	Line: 12
+
+PARSER LOOK AHEAD ---> Token: NULL	Type: EOL	Line: 12
+Token: NULL	Type: EOL	Line: 12
+
+ PARSE PROGRAM END
+Token: NULL	Type: EOF	Line: 13
+
+GENERATE IFJCODE25
+--------------------------------
+
+.IFJcode25
+CREATEFRAME
+PUSHFRAME
+JUMP $$main_entry
+
+LABEL main$0
+CREATEFRAME
+PUSHFRAME
+
+DEFVAR LF@s1$1
+PUSHS string@Hello
+POPS LF@s1$1
+
+DEFVAR LF@s2$1
+PUSHS string@\032World
+POPS LF@s2$1
+
+DEFVAR LF@s3$1
+PUSHS LF@s1$1
+PUSHS LF@s2$1
+ADDS
+POPS LF@s3$1
+
+DEFVAR LF@$$tmp_0$1
+MOVE LF@$$tmp_0$1 LF@s3$1
+WRITE LF@$$tmp_0$1
+POPS GF@__d
+
+
+PUSHS nil@nil
+POPFRAME
+RETURN
+
+LABEL $$main_entry
+
+# Main entry point
+CALL main$0
+EXIT int@0
