@@ -83,6 +83,7 @@ typedef enum
     AST_IF_STMT,
     AST_IF_ELSE_STMT,
     AST_ELSE_STMT,
+    AST_WHILE,
     AST_IFJ,
     AST_BLOCK,
     AST_PARAMS,

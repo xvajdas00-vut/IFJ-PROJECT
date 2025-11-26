@@ -730,6 +730,7 @@ AstNode* parseFunDec(Parser* parser)
 }
 
 // TODO: PREPSAT JE TO UPLNE NA KOKOT NAPSANE
+// prepsano lol
 AstNode* parseParams(Parser* parser)
 {
     printf("\nPARSE PARAMS\n");
@@ -739,19 +740,23 @@ AstNode* parseParams(Parser* parser)
     while (parser->lookAhead.type != RPAR)
     {
         parserAdvance(parser);
+        AstNode* leaf = NULL;
+
         switch (parser->current.type)
         {
             case IDENTIFIER:
             case GLOBAL_IDENTIFIER:
+                leaf = astCreateNode(AST_IDENTIFIER);
+                break;
+
             case INT_LITERAL:
             case STRING_LITERAL:
             case MULTILINE_STRING_LITERAL:
             case FLOAT_LITERAL:
-                AstNode* leaf = astCreateNode(AST_IDENTIFIER);
-                tokenDeepCopy(&parser->current, &leaf->token);
-                listAppend(children->childrenList, leaf);
-                parserLookAhead(parser);
-                if (parser->lookAhead.type == COMMA) parserAdvance(parser);
+            case KW_VAL_TRUE:
+            case KW_VAL_FALSE:
+            case KW_VAL_NULL:
+                leaf = astCreateNode(AST_LITERAL);
                 break;
 
             default:
@@ -760,7 +765,15 @@ AstNode* parseParams(Parser* parser)
 
                 break;
         }
+        
+        if (leaf) {
+            tokenDeepCopy(&parser->current, &leaf->token);
+            assignTypeFromToken(leaf); 
+            listAppend(children->childrenList, leaf);
+        }
+
         parserLookAhead(parser);
+        if (parser->lookAhead.type == COMMA) parserAdvance(parser);
     }
     return node;
 }
@@ -772,7 +785,8 @@ AstNode* parseFunCall(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected function identifier",
                   parser->current.line, &parser->current);
 
-    Token funcIdentifierToken = parser->current;  // Potřebuji si někam uložit název funkce
+    Token funcIdentifierToken;   // Potřebuji si někam uložit název funkce
+    tokenDeepCopy(&parser->current, &funcIdentifierToken);
 
     parserAdvance(parser);
     if (!parserValidate(parser, LPAR))
@@ -780,11 +794,9 @@ AstNode* parseFunCall(Parser* parser)
                   parser->current.line, &parser->current);
 
     AstNode* node = astCreateNode(AST_FUN_CALL);
-    node->token = funcIdentifierToken;  // Předat token pro uzel FUNCALL
-    AstBin* data = node->children;
-    data->right = parseParams(parser);
+    tokenDeepCopy(&funcIdentifierToken, &node->token);
+    freeToken(&funcIdentifierToken);
 
-    printf("\n FUNCALL SECOND PART\n");
     AstBin* children = node->children;
     children->right = parseParams(parser);
 
@@ -923,10 +935,10 @@ AstNode* parseIf(Parser* parser)
 AstNode* parseWhile(Parser* parser)
 {
     printf("\n PARSE WHILE\n");
-    parserAdvance(parser);  // consume KW_IF
+    parserAdvance(parser);  // consume KW_WHILE
 
     parserAdvance(parser);  // preapare TOKEN
-    AstNode* node = astCreateNode(AST_IF_STMT);
+    AstNode* node = astCreateNode(AST_WHILE);
     AstBin* children = node->children;
     children->left = parseExp(parser);
     children->right = parseBlock(parser);
@@ -947,7 +959,9 @@ AstNode* parseIfElse(Parser* parser)
 AstNode* parseElse(Parser* parser)
 {
     printf("\n PARSE ELSE\n");
-    AstNode* node = astCreateNode(AST_IF_STMT);
+    parserAdvance(parser);  // consume KW_ELSE
+
+    AstNode* node = astCreateNode(AST_ELSE_STMT);
     AstBin* children = node->children;
     children->right = parseBlock(parser);
     return node;
@@ -1050,20 +1064,19 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
 
 AstNode* reduceExpression(AstStack* stack)
 {
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
 
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* left = astStackPop(stack);
     if (!left) errorExit(SYNTAX_ERROR, "Reduce: Missing left operand", 0, NULL);
 
     AstBin* binchildren = (AstBin*)op->children;
-    op->type = AST_EXPRESSION;
     binchildren->left = left;
     binchildren->right = right;
 
@@ -1072,11 +1085,11 @@ AstNode* reduceExpression(AstStack* stack)
 
 AstNode* reduceNot(AstStack* stack)
 {
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* right = astStackPop(stack);
     if (!right) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* op = astStackPop(stack);
     if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing NOT operator", 0, NULL);
 
@@ -1089,16 +1102,16 @@ AstNode* reduceNot(AstStack* stack)
 
 AstNode* reducePar(AstStack* stack)
 {
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
-    AstNode* op = astStackPop(stack);
-    if (!op) errorExit(SYNTAX_ERROR, "Reduce: Missing operator", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    AstNode* expr = astStackPop(stack);
+    if (!expr) errorExit(SYNTAX_ERROR, "Reduce: Missing expression inside parentheses", 0, NULL);
 
-    if (!astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
+    if (astStackIsEmpty(stack)) errorExit(SYNTAX_ERROR, "Invalid expression", 0, NULL);
     AstNode* lParNode = astStackPop(stack);
     if (!lParNode) errorExit(SYNTAX_ERROR, "Reduce: Missing right operand", 0, NULL);
 
     astDispose(lParNode);
-    return op;
+    return expr;
 }
 AstNode* createNodeFromToken(Token* t)
 {
@@ -1107,11 +1120,14 @@ AstNode* createNodeFromToken(Token* t)
     {
         case IDENTIFIER:
         case GLOBAL_IDENTIFIER:
+            node = astCreateNode(AST_IDENTIFIER);
+            break;
+
         case KW_TYPE_BOOL:
         case KW_TYPE_NULL:
         case KW_TYPE_NUM:
         case KW_TYPE_STRING:
-            node = astCreateNode(AST_IDENTIFIER);
+            node = astCreateNode(AST_TYPE);
             break;
 
         case INT_LITERAL:
