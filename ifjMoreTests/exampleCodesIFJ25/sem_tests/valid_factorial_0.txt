@@ -11,7 +11,7 @@ class Program {
             return 1
         } else {
             var tmp
-            tmp = factorial(n - 1)
+            tmp = factorial(n)
             return n * tmp
         }
     }

@@ -70,7 +70,7 @@ for file in "${TEST_DIR}"/*.txt; do
     # Run scanner only (important!!)
     timed_out=0
     if [[ ${USE_TIMEOUT} -eq 1 ]]; then
-        if timeout "${TEST_TIMEOUT}" "${PROJECT_BIN}" --test-scanner < "${file}" > /dev/null 2>&1; then
+        if timeout "${TEST_TIMEOUT}" "${PROJECT_BIN}"  < "${file}" > /dev/null 2>&1; then
             exit_code=0
         else
             exit_code=$?
@@ -80,7 +80,7 @@ for file in "${TEST_DIR}"/*.txt; do
             fi
         fi
     else
-        if "${PROJECT_BIN}" --test-scanner < "${file}" > /dev/null 2>&1; then
+        if "${PROJECT_BIN}" < "${file}" > /dev/null 2>&1; then
             exit_code=0
         else
             exit_code=$?

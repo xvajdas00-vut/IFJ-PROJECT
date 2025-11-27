@@ -2,7 +2,10 @@ import "ifj25" for Ifj
 class Program {
 static main() {
 var a
-a = (1 + 2) * 3 / 4 - 5
+var b
+var c
+var d
+a = (a + (b + c)) * d
 if (a != 0) {
 __d = Ifj.write("ops")
 } else {
