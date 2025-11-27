@@ -354,7 +354,6 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
             case AST_FUN_SET:
             case AST_FUN_GET:
             case AST_FUN_CALL:
-            case AST_CLASS_DEC:
             case AST_VAR_DEC:
             case AST_ELSE_STMT:
             case AST_IF_ELSE_STMT:
@@ -373,6 +372,7 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
                 break;
             }
 
+            case AST_CLASS_DEC:
             case AST_BLOCK:
             case AST_PARAMS:
             {
@@ -441,4 +441,129 @@ void emitLine(const char* fmt, ...)
     va_end(args);
 
     printf("\n");
+}
+
+#include "symtable.h"
+
+/**
+ * @brief Print a single symbol in human-readable form
+ */
+static void printSymbol(Symbol* sym)
+{
+    if (!sym || sym == TOMBSTONE)
+    {
+        printf("    <tombstone>\n");
+        return;
+    }
+
+    printf("    Symbol:\n");
+    printf("      name: %s\n", sym->name);
+    printf("      kind: %d\n", sym->kind);
+    printf("      type: %d\n", sym->expressionType);
+    printf("      numOfParams: %d\n", sym->numOfParams);
+}
+
+/**
+ * @brief Print entire scope (hash table)
+ */
+void printScope(Scope* scope)
+{
+    if (!scope)
+    {
+        printf("  <null scope>\n");
+        return;
+    }
+
+    printf("  Scope (capacity=%d, used=%d)\n", scope->size, scope->currentSize);
+
+    for (int i = 0; i < scope->size; i++)
+    {
+        Symbol* s = scope->symbols[i];
+        if (s && s != TOMBSTONE)
+        {
+            printf("  [idx %d]:\n", i);
+            printSymbol(s);
+        }
+    }
+}
+
+/**
+ * @brief Print entire symbol table stack (all scopes)
+ */
+void printSymTableStack(SymTableStack* stack)
+{
+    if (!stack)
+    {
+        printf("<NULL stack>\n");
+        return;
+    }
+
+    printf("======= Symbol Table Stack =======\n");
+    printf("Stack size: %d\n", stack->top + 1);
+    printf("Capacity: %d\n\n", stack->capacity);
+
+    for (int i = stack->top; i >= 0; i--)
+    {
+        printf("-----------------------------------\n");
+        printf("Scope #%d:\n", i);
+        printScope(stack->scopes[i]);
+    }
+
+    printf("===================================\n");
+}
+
+#include "symtable.h"
+
+void printSymTableGrid(SymTableStack* stack)
+{
+    if (!stack)
+    {
+        printf("<NULL stack>\n");
+        return;
+    }
+
+    if (stack->top < 0)
+    {
+        printf("<Empty symtable stack>\n");
+        return;
+    }
+
+    // Determine widest scope (all scopes should have same size, but just in case)
+    int cols = stack->scopes[0]->size;
+
+    printf("\n======= SYMBOL TABLE GRID VIEW =======\n\n");
+
+    // Print header (column indices)
+    printf("         ");
+    for (int c = 0; c < cols; c++)
+    {
+        printf("[%2d] ", c);
+    }
+    printf("\n");
+
+    // Print each scope as one row
+    for (int i = 0; i <= stack->top; i++)
+    {
+        Scope* sc = stack->scopes[i];
+        printf("Scope %d: ", i);
+
+        for (int c = 0; c < sc->size; c++)
+        {
+            Symbol* s = sc->symbols[c];
+
+            if (!s || s == TOMBSTONE)
+            {
+                printf("  .   ");  // empty slot
+            }
+            else
+            {
+                // print name only
+                printf("%5s ", s->name);
+            }
+        }
+
+        printf("\n");
+    }
+
+    printf("\n======================================\n");
 }

@@ -31,4 +31,7 @@ void emitIndent(int indent);
 void emit(const char* fmt, ...);
 void emitLine(const char* fmt, ...);
 
+void printSymTableStack(SymTableStack* stack);
+void printSymTableGrid(SymTableStack* stack);
+
 #endif  // UTILS_H

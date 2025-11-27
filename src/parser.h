@@ -134,6 +134,7 @@ typedef struct
     Token current;
     Token lookAhead;
     AstNode* root;
+    SLList* resolveLater;
 } Parser;
 
 //* ----------------------------------------------------- */
@@ -190,8 +191,7 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType);
  * @param parser is pointer to uninitialized struct Parser
  * @param scanner pointer to initialized struct Scanner
  */
-Parser* parserInit(Scanner* scanner, SymTableStack* symStack);
-
+Parser* parserInit(Scanner* scanner, SymTableStack* symStack, SLList* resolveLater);
 /**
  * @brief load of next token to parser
  *
@@ -204,7 +204,7 @@ void parserAdvance(Parser* parser);
  *
  * @param type is TokenType that we want to validate
  */
-bool parserValidate(Parser* parser, TokenType type);
+void parserValidate(Parser* parser, TokenType type, char* errorMessage);
 
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
@@ -213,7 +213,6 @@ bool parserValidate(Parser* parser, TokenType type);
 //* ----------------------------------------------------- */
 
 SLList* listInit();
-void listAppend(SLList* list, AstNode* node);
 void listDispose(SLList* list);
 
 //* ----------------------------------------------------- */
@@ -271,5 +270,12 @@ AstNode* parseWhile(Parser* p);
 /* ----------------------------------------------------- */
 
 AstNode* reduceExpression(AstStack* stack);
+
+/* ------------------------------------------------------ */
+/* RESOLVE LATER EXPRESSIONS AND STUFF                    */
+/* ------------------------------------------------------ */
+
+void parserResolveLater(SLList list);
+void loadIFJBuiltins(SymTableStack* stack);
 
 #endif  // PARSER_H

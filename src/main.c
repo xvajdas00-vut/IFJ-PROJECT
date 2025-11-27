@@ -14,6 +14,7 @@
 #include "error.h"
 #include "parser.h"
 #include "scanner.h"
+#include "semantic.h"
 #include "utils.h"
 
 int main(int argc, char const* argv[])
@@ -38,14 +39,14 @@ int main(int argc, char const* argv[])
                 // lexical error
                 freeToken(&token);
                 disposeScanner(&scanner);
-                return LEXICAL_ERROR;   // = 1
+                return LEXICAL_ERROR;  // = 1
             }
 
             if (token.type == EOF_TOKEN)
             {
                 freeToken(&token);
                 disposeScanner(&scanner);
-                return 0;               // OK
+                return 0;  // OK
             }
 
             // Pre lex testy netlačíme nič (výstup ide do /dev/null)
@@ -65,13 +66,21 @@ int main(int argc, char const* argv[])
         }
 
         FILE* source = stdin;
+        SLList* resolveLater = listInit();
+        if (!resolveLater)
+        {
+            free(scanner);
+            errorExit(INTERNAL_ERROR, "Failed to create symbol table", 0, NULL);
+        }
 
         SymTableStack* symStack = symTableStackCreate(INITIAL_CAPACITY_STACK);
         if (!symStack)
         {
             free(scanner);
+            listDispose(resolveLater);
             errorExit(INTERNAL_ERROR, "Failed to create symbol table", 0, NULL);
         }
+        symTableStackPush(symStack);
 
         symTableStackPush(symStack);
         initScanner(scanner, source);
@@ -85,7 +94,7 @@ int main(int argc, char const* argv[])
             errorExit(SYNTAX_ERROR, "Invalid prologue", 0, NULL);
         }
 
-        Parser* parser = parserInit(scanner, symStack);
+        Parser* parser = parserInit(scanner, symStack, resolveLater);
         if (!parser)
         {
             disposeScanner(scanner);
@@ -93,14 +102,17 @@ int main(int argc, char const* argv[])
             freeSymTableStack(symStack);
             errorExit(INTERNAL_ERROR, "Failed to init parser", 0, NULL);
         }
-
+        loadIFJBuiltins(symStack);
         parseProgram(parser);
+        semanticResolveCheckLater(resolveLater, parser->symStack);
+        int prefix[128] = {0};
+        printASTTree(parser->root, 0, 0, prefix);
 
         if (parser->root)
         {
             // Kódovanie do IFJcode25
-            generate(parser->root);
-            astDispose(parser->root);
+            //    generate(parser->root);
+            //   astDispose(parser->root);
         }
 
         freeSymTableStack(symStack);
@@ -167,8 +179,7 @@ int main(int argc, char const* argv[])
 
                 printToken(token);
 
-                if (token->type == EOF_TOKEN)
-                    break;
+                if (token->type == EOF_TOKEN) break;
 
                 freeToken(token);
             }
@@ -204,8 +215,8 @@ int main(int argc, char const* argv[])
                 fclose(source);
                 errorExit(SYNTAX_ERROR, "Invalid prologue", 0, NULL);
             }
-
-            Parser* parser = parserInit(scanner, symStack);
+            SLList* resolveLater = NULL;
+            Parser* parser = parserInit(scanner, symStack, resolveLater);
             if (!parser)
             {
                 disposeScanner(scanner);
@@ -215,12 +226,12 @@ int main(int argc, char const* argv[])
                 errorExit(INTERNAL_ERROR, "Failed to init parser", 0, NULL);
             }
 
-            int prefix[128] = {0};
+            // int prefix[128] = {0};
             parseProgram(parser);
 
             if (parser->root)
             {
-                printASTTree(parser->root, 0, 1, prefix);
+                // printASTTree(parser->root, 0, 0, prefix);
                 astDispose(parser->root);
             }
 
@@ -256,7 +267,8 @@ int main(int argc, char const* argv[])
                 errorExit(SYNTAX_ERROR, "Invalid prologue", 0, NULL);
             }
 
-            Parser* parser = parserInit(scanner, symStack);
+            SLList* resolveLater = NULL;
+            Parser* parser = parserInit(scanner, symStack, resolveLater);
             if (!parser)
             {
                 disposeScanner(scanner);
@@ -272,7 +284,7 @@ int main(int argc, char const* argv[])
             if (parser->root)
             {
                 printASTTree(parser->root, 0, 1, prefix);
-                generate(parser->root);
+                // generate(parser->root);
                 astDispose(parser->root);
             }
 

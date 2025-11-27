@@ -39,8 +39,7 @@ SymTableStack *symTableStackCreate(int initial_capacity)
 
 void symTableStackPush(SymTableStack *stack)
 {
-    Scope * newScope = scopeCreate(16);
-
+    Scope *newScope = scopeCreate(16);
     if (stack->top + 1 >= stack->capacity)
     {
         int newCapacity = stack->capacity * 2;
@@ -96,7 +95,7 @@ void freeSymTableStack(SymTableStack *stack)
     //         symtableDeleteTable(stack->tables[i]);
     //     }
     // }
-    
+
     free(stack->scopes);
     free(stack);
 }
@@ -306,20 +305,53 @@ int freeScope(Scope *scope)
 /* SYMBOL FUNCTIONS                                                */
 /* --------------------------------------------------------------- */
 
-Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int scopeID, int numOfParams)
+Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int numOfParams)
 {
     Symbol *new = malloc(sizeof(Symbol));
-    if (new == NULL)
+    if (!new)
     {
         fprintf(stderr, "Allocation error\n");
         exit(1);
     }
 
-    new->name = symbolGetUniqueName(name, scopeID);
+    // Deep copy basic name
+    size_t len = strlen(name);
+    new->name = malloc(len + 1);
+    if (!new->name)
+    {
+        fprintf(stderr, "Allocation error\n");
+        exit(1);
+    }
+    memcpy(new->name, name, len + 1);
+
+    if (kind == SYM_FUNC || kind == SYM_GET || kind == SYM_SET)
+    {
+        // Create unique overload name
+        char *unique = symbolGetUniqueName(name, kind, numOfParams);
+        if (!unique)
+        {
+            fprintf(stderr, "Allocation error\n");
+            exit(1);
+        }
+
+        free(new->name);
+        new->name = unique;
+    }
+
     new->expressionType = type;
     new->kind = kind;
-    new->scopeID = scopeID;
+    new->declared = false;
     new->numOfParams = numOfParams;
+
+    if (numOfParams > 0)
+    {
+        new->paramTypes = malloc(sizeof(ExprType) * numOfParams);
+        for (int i = 0; i < numOfParams; i++) new->paramTypes[i] = TYPE_UNKNOWN;
+    }
+    else
+    {
+        new->paramTypes = NULL;
+    }
 
     return new;
 }
@@ -330,25 +362,48 @@ void symbolUpdate(Symbol *dest, Symbol *source)
     {
         dest->kind = source->kind;
         dest->numOfParams = source->numOfParams;
-        dest->scopeID = source->scopeID;
         dest->expressionType = source->expressionType;
     }
 }
 
-char *symbolGetUniqueName(char *name, int scopeID)
+char *symbolGetUniqueName(const char *name, SymbolKind kind, int paramCount)
 {
-    size_t newAllocation = strlen(name) + 1 /* '_' */ + 11 /* int(decimal size) */ + 1 /* '\0' */;
+    // Determine suffix length:
+    // - getter: "#get"
+    // - setter: "#set"
+    // - normal function: "$<digits>"
+    const char *suffix = NULL;
+    char numericSuffix[16];  // enough for "$" + up to 10 digits + '\0'
 
-    char *newName = malloc(newAllocation);
-    if (!newName)
+    if (kind == SYM_GET)
+    {
+        suffix = "#get";
+    }
+    else if (kind == SYM_SET)
+    {
+        suffix = "#set";
+    }
+    else
+    {
+        // normal function → append "$<paramCount>"
+        snprintf(numericSuffix, sizeof(numericSuffix), "$%d", paramCount);
+        suffix = numericSuffix;
+    }
+
+    // Allocate memory
+    size_t len = strlen(name) + strlen(suffix) + 1;  // +1 for '\0'
+    char *uniqueName = malloc(len);
+    if (!uniqueName)
     {
         fprintf(stderr, "Allocation failed\n");
         return NULL;
     }
 
-    sprintf(newName, "%s_%d", name, scopeID);
+    // Build final name
+    strcpy(uniqueName, name);
+    strcat(uniqueName, suffix);
 
-    return newName;
+    return uniqueName;
 }
 
 void freeSymbol(Symbol *symbol)

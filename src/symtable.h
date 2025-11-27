@@ -10,29 +10,33 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define TOMBSTONE ((Symbol *)1)
 #define INITIAL_CAPACITY_STACK 32
-#define INITIAL_CAPACITY_HASH 64
+#define INITIAL_CAPACITY_SCOPE 64
 typedef enum
 {
     SYM_VAR,
     SYM_PARAM,
     SYM_FUNC,
+    SYM_GET,
+    SYM_SET,
     SYM_CLASS,
     SYM_CONST,
 } SymbolKind;
 
 typedef enum
 {
-    TYPE_INT = 1 << 0,     // 00001 // 1
-    TYPE_STRING = 1 << 1,  // 00010 // 2
-    TYPE_FLOAT = 1 << 2,   // 00100 // 4
-    TYPE_NULL = 1 << 3,    // 01000 // 8
-    TYPE_BOOL = 1 << 4     // 10000 // 16
+    TYPE_UNKNOWN = 1 << 0,  // 000001 // 1
+    TYPE_INT = 1 << 1,      // 000010 // 2
+    TYPE_STRING = 1 << 2,   // 000100 // 4
+    TYPE_FLOAT = 1 << 3,    // 001000 // 8
+    TYPE_NULL = 1 << 4,     // 010000 // 16
+    TYPE_BOOL = 1 << 5      // 100000 // 32
 } ExprType;
 
 typedef struct
@@ -40,7 +44,8 @@ typedef struct
     char *name;
     SymbolKind kind;
     ExprType expressionType;
-    int scopeID;
+    ExprType *paramTypes;  // ADD THIS
+    bool declared;
     int numOfParams;
 } Symbol;
 
@@ -53,7 +58,6 @@ typedef struct Scope
     Symbol **symbols;
     int size;
     int currentSize;
-    int currentScopeID;
 } Scope;
 
 /**
@@ -86,7 +90,7 @@ SymTableStack *symTableStackCreate(int initial_capacity);
 /**
  *  @brief Push Scope/symtable on top of symtableStack
  *  @param stack stack to insert to
- * 
+ *
  */
 void symTableStackPush(SymTableStack *stack);
 
@@ -195,7 +199,7 @@ int freeScope(Scope *scope);
  * @param numOfParams Symbol->numOfParams
  * @return Symbol*
  */
-Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int scope, int numOfParams);
+Symbol *symbolCreate(char *name, ExprType type, SymbolKind kind, int numOfParams);
 
 /**
  * @brief Update Symbol values
@@ -212,8 +216,7 @@ void symbolUpdate(Symbol *dest, Symbol *src);
  * @param scopeID
  * @return char*
  */
-char *symbolGetUniqueName(char *name, int scopeID);
-
+char *symbolGetUniqueName(const char *name, SymbolKind kind, int paramCount);
 /**
  * @brief Delete and Unallocate given symbol
  *
