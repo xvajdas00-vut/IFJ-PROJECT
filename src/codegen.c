@@ -84,6 +84,9 @@ char *genTempVar(CodeGenerator *gen)
  */
 void generate(AstNode *astRoot)
 {
+    int prefix[128] = {0};
+    printASTTree(astRoot, 0, 0, prefix);
+
     CodeGenerator codeGen;
     codeGeneratorInit(&codeGen);
 
@@ -182,11 +185,10 @@ void genClassDec(AstNode *node, CodeGenerator *codeGen)
 
     genNodeChildren(node, codeGen);
 
-    emitLine("LABEL $$main_entry");
-
     // Vstupný bod programu
     emitLine("\n# Main entry point");
-    emitLine("CALL main$0");
+    emitLine("LABEL $$main_entry");
+    // emitLine("CALL main$0");
     emitLine("EXIT int@0");
 }
 
@@ -196,7 +198,6 @@ void genClassDec(AstNode *node, CodeGenerator *codeGen)
  */
 void genBlock(AstNode *node, CodeGenerator *codeGen)
 {
-    // TODO: Vygeneruj všechny globání proměnné?
     genNodeChildren(node, codeGen);
 }
 
@@ -272,6 +273,7 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
     codeGen->indent += 1;
 
     // TODO: počet parametrů ze symtable
+
     emitLine("\nLABEL %s$%d", node->token.value->stringVal, 0);
 
     emitLine("CREATEFRAME");
@@ -1248,7 +1250,7 @@ void genParams(AstNode *node, CodeGenerator *codeGen)
     ListItem *currentItem = nodeList->firstItem;
 
     // Definuji novou proměnnou (parametr funkce)
-    // Popnu no dní proměnnou ze zásobníku
+    // Popnu do ní proměnnou ze zásobníku
     if (codeGen->inFunction)
     {
         while (currentItem != NULL)
@@ -1508,10 +1510,18 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
 
     switch (node->type)
     {
+        case AST_CLASS_DEC:
         case AST_BLOCK:
         case AST_PARAMS:
         {
+            // Kontrola, zda má uzel vůbec nějaké děti (strukturu AstN)
+            if (node->children == NULL) return;
+
             AstN *nodeChildren = (AstN *)node->children;
+
+            // Kontrola, zda existuje seznam dětí
+            if (nodeChildren->childrenList == NULL) return;
+
             SLList *nodeList = nodeChildren->childrenList;
 
             ListItem *currentItem = nodeList->firstItem;
@@ -1606,13 +1616,11 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
                 AstBin *nodeChildren = (AstBin *)node->children;
                 if (nodeChildren->left)
                 {
-                    // printf("%s\n", astNodeTypeName(nodeChildren->left->type));  // test print
                     genNode(nodeChildren->left, codeGen);
                 }
 
                 if (nodeChildren->right)
                 {
-                    // printf("%s\n", astNodeTypeName(nodeChildren->right->type));  // test print
                     genNode(nodeChildren->right, codeGen);
                 }
             }

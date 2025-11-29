@@ -1,0 +1,50 @@
+[DEBUG] Resolving call to 'write'
+[DEBUG]  argc = 1
+[DEBUG]  -> Found exact match 'write$1'
+[DEBUG]    arg 0: got=4 expected=1
+[CLASS_DEC  Program]
+└─ [FUN_DEC  main]
+   ├─ [PARAMS ]
+   └─ [BLOCK ]
+      ├─ [VAR_DEC  __xx]
+      ├─ [VAR_DEC  a]
+      ├─ [VAR_ASSIGN ]
+      │  ├─ [IDENTIFIER  a]
+      │  └─ [LITERAL  1]
+      ├─ [VAR_ASSIGN ]
+      │  ├─ [IDENTIFIER  __xx]
+      │  └─ [LITERAL  aaa]
+      └─ [IFJ  write]
+         └─ [FUN_CALL  write]
+            └─ [PARAMS ]
+               └─ [LITERAL  Ahoj]
+.IFJcode25
+CREATEFRAME
+PUSHFRAME
+JUMP $$main_entry
+
+LABEL main$0
+CREATEFRAME
+PUSHFRAME
+
+
+DEFVAR GF@__xx
+DEFVAR LF@a$1
+PUSHS int@1
+POPS LF@a$1
+
+PUSHS string@aaa
+POPS GF@__xx
+
+DEFVAR LF@$$tmp_0$1
+MOVE LF@$$tmp_0$1 string@Ahoj
+WRITE LF@$$tmp_0$1
+
+PUSHS nil@nil
+POPFRAME
+RETURN
+
+
+# Main entry point
+LABEL $$main_entry
+EXIT int@0

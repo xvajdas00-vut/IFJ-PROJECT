@@ -105,14 +105,14 @@ int main(int argc, char const* argv[])
         loadIFJBuiltins(symStack);
         parseProgram(parser);
         semanticResolveCheckLater(resolveLater, parser->symStack);
-        int prefix[128] = {0};
-        printASTTree(parser->root, 0, 0, prefix);
+        // int prefix[128] = {0};
+        // printASTTree(parser->root, 0, 0, prefix);
 
         if (parser->root)
         {
             // Kódovanie do IFJcode25
-            //    generate(parser->root);
-            //   astDispose(parser->root);
+            generate(parser->root);
+            astDispose(parser->root);
         }
 
         freeSymTableStack(symStack);
@@ -284,7 +284,7 @@ int main(int argc, char const* argv[])
             if (parser->root)
             {
                 printASTTree(parser->root, 0, 1, prefix);
-                // generate(parser->root);
+                generate(parser->root);
                 astDispose(parser->root);
             }
 
