@@ -162,8 +162,10 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
             genType(node);
             break;
 
-        case AST_EXPRESSION:
-            genNodeChildren(node, codeGen);
+        case AST_EXPRESSION:  // Poznámka: Nevím proč se AST_OPERATOR změnil na AST_EXPRESSION,
+                              // uvidím co tahle změna rozbije
+            // genNodeChildren(node, codeGen);
+            genOperator(node, codeGen);
             break;
 
         default:
@@ -178,18 +180,19 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
 void genClassDec(AstNode *node, CodeGenerator *codeGen)
 {
     emitLine(".IFJcode25");
-    emitLine("CREATEFRAME");
-    emitLine("PUSHFRAME");
+    emitLine("JUMP main$0");
+    // emitLine("CREATEFRAME");
+    // emitLine("PUSHFRAME");
 
-    emitLine("JUMP $$main_entry");
+    // emitLine("JUMP $$main_entry");
 
     genNodeChildren(node, codeGen);
 
     // Vstupný bod programu
-    emitLine("\n# Main entry point");
-    emitLine("LABEL $$main_entry");
+    // emitLine("\n# Main entry point");
+    // emitLine("LABEL $$main_entry");
     // emitLine("CALL main$0");
-    emitLine("EXIT int@0");
+    // emitLine("EXIT int@0");
 }
 
 /**
@@ -281,13 +284,25 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
 
     genNodeChildren(node, codeGen);
 
-    emitLine("\nPUSHS nil@nil");
-    emitLine("POPFRAME");
-    emitLine("RETURN\n");
+    // emitLine("\nPUSHS nil@nil");
+    // emitLine("POPFRAME");
+    // emitLine("RETURN\n");
 
-    codeGen->inFunction = false;
-    codeGen->frameDepth -= 1;
-    codeGen->indent -= 1;
+    //  Pokud funkce nemá return, tak vygeneruj jen RETURN
+    //  Funkce má return, vygeneruje jej až se dostane k jehi node
+    if (codeGen->inFunction)
+    {
+        emitLine("RETURN\n");
+        codeGen->inFunction = false;
+        codeGen->frameDepth -= 1;
+        codeGen->indent -= 1;
+    }
+
+    // Generování funkce main končí ukončením s návratovou hodnotou 0 (neověřená informace)
+    if (strcmp(node->token.value->stringVal, "main") == 0)
+    {
+        emitLine("EXIT int@0");
+    }
 }
 
 /**
@@ -311,7 +326,6 @@ void genReturn(AstNode *node, CodeGenerator *codeGen)
     emitLine("POPFRAME");
     emitLine("RETURN\n");
 
-    // NOTE: Zatím jsem tohle moc nepromyslel
     codeGen->inFunction = false;
     codeGen->frameDepth -= 1;
     codeGen->indent -= 1;
@@ -773,7 +787,7 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
             {
                 // identifier might be GF or LF
                 if (p->token.type == GLOBAL_IDENTIFIER)
-                    emit("MOVE LF@%s$%d GF@%s$\n", tmp, codeGen->frameDepth,
+                    emit("MOVE LF@%s$%d GF@%s\n", tmp, codeGen->frameDepth,
                          p->token.value->stringVal);
                 else
                     emit("MOVE LF@%s$%d LF@%s$%d\n", tmp, codeGen->frameDepth,
@@ -1236,6 +1250,22 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
     free(endLabel);
 }
 
+void genParamsBackwardsRecursive(ListItem *item, CodeGenerator *codeGen)
+{
+    if (item == NULL) return;
+
+    genParamsBackwardsRecursive(item->next, codeGen);
+
+    emitLine("DEFVAR LF@%s$%d", item->item->token.value->stringVal, codeGen->frameDepth);
+    emitLine("POPS LF@%s$%d", item->item->token.value->stringVal, codeGen->frameDepth);
+}
+
+void genParamsBackwards(SLList *list, CodeGenerator *codeGen)
+{
+    if (!list) return;
+    genParamsBackwardsRecursive(list->firstItem, codeGen);
+}
+
 /**
  * @brief Generates code for a parameters node (AST_PARAMS).
  * @param node Pointer to the AST node representing a list of parameters in a function or call.
@@ -1253,17 +1283,7 @@ void genParams(AstNode *node, CodeGenerator *codeGen)
     // Popnu do ní proměnnou ze zásobníku
     if (codeGen->inFunction)
     {
-        while (currentItem != NULL)
-        {
-            emitLine("DEFVAR LF@%s$%d", currentItem->item->token.value->stringVal,
-                     codeGen->frameDepth);
-            // genIdentifier(currentItem->item, codeGen);
-            emitLine("POPS LF@%s$%d", currentItem->item->token.value->stringVal,
-                     codeGen->frameDepth);
-            // genIdentifier(currentItem->item, codeGen);
-
-            currentItem = currentItem->next;
-        }
+        genParamsBackwards(nodeList, codeGen);
         emitLine("");
     }
     else  // Poznámka: Proč jsou všechny děti AST_PARAMS automaticky AST_IDENTIFIER, když paremetrem

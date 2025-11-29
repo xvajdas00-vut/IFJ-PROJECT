@@ -1,50 +1,49 @@
-[DEBUG] Resolving call to 'write'
-[DEBUG]  argc = 1
-[DEBUG]  -> Found exact match 'write$1'
-[DEBUG]    arg 0: got=4 expected=1
-[CLASS_DEC  Program]
-└─ [FUN_DEC  main]
-   ├─ [PARAMS ]
-   └─ [BLOCK ]
-      ├─ [VAR_DEC  __xx]
-      ├─ [VAR_DEC  a]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  a]
-      │  └─ [LITERAL  1]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  __xx]
-      │  └─ [LITERAL  aaa]
-      └─ [IFJ  write]
-         └─ [FUN_CALL  write]
-            └─ [PARAMS ]
-               └─ [LITERAL  Ahoj]
 .IFJcode25
+JUMP main$0
+
+LABEL foo$0
 CREATEFRAME
 PUSHFRAME
-JUMP $$main_entry
+
+DEFVAR LF@y$1
+POPS LF@y$1
+DEFVAR LF@x$1
+POPS LF@x$1
+
+DEFVAR LF@$$tmp_0$1
+MOVE LF@$$tmp_0$1 LF@x$1
+WRITE LF@$$tmp_0$1
+PUSHS LF@y$1
+PUSHS GF@__globNum
+ADDS
+POPS LF@y$1
+
+PUSHS LF@y$1
+POPFRAME
+RETURN
+
 
 LABEL main$0
 CREATEFRAME
 PUSHFRAME
 
 
-DEFVAR GF@__xx
-DEFVAR LF@a$1
-PUSHS int@1
-POPS LF@a$1
+DEFVAR LF@stringVal$1
+DEFVAR LF@intVal$1
+DEFVAR GF@__globNum
+DEFVAR LF@funRet$1
+PUSHS string@Ahoj\032svete\010
+POPS LF@stringVal$1
 
-PUSHS string@aaa
-POPS GF@__xx
+PUSHS int@5
+POPS LF@intVal$1
 
-DEFVAR LF@$$tmp_0$1
-MOVE LF@$$tmp_0$1 string@Ahoj
-WRITE LF@$$tmp_0$1
+PUSHS int@10
+POPS GF@__globNum
 
-PUSHS nil@nil
-POPFRAME
-RETURN
+PUSHS LF@stringVal$1
+PUSHS LF@intVal$1
+CALL foo$0
+POPS LF@funRet$1
 
-
-# Main entry point
-LABEL $$main_entry
 EXIT int@0
