@@ -226,12 +226,12 @@ int main(int argc, char const* argv[])
                 errorExit(INTERNAL_ERROR, "Failed to init parser", 0, NULL);
             }
 
-            // int prefix[128] = {0};
+            int prefix[128] = {0};
             parseProgram(parser);
 
             if (parser->root)
             {
-                // printASTTree(parser->root, 0, 0, prefix);
+                printASTTree(parser->root, 0, 0, prefix);
                 astDispose(parser->root);
             }
 

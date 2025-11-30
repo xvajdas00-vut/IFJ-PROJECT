@@ -264,6 +264,8 @@ const char* astNodeTypeName(AstNodeType type)
             return "PARAMS";
         case AST_OPERATOR:
             return "OPERATOR";
+        case AST_WHILE:
+            return "WHILE";
         default:
             return "UNKNOWN";
     }
@@ -358,6 +360,7 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
             case AST_ELSE_STMT:
             case AST_IF_ELSE_STMT:
             case AST_IFJ:
+            case AST_WHILE:
             {
                 AstBin* bin = (AstBin*)node->children;
                 if (bin->left) childCount++;

@@ -1,7 +1,7 @@
 .IFJcode25
 JUMP main$0
 
-LABEL foo$0
+LABEL foo$2
 CREATEFRAME
 PUSHFRAME
 
@@ -10,15 +10,13 @@ POPS LF@y$1
 DEFVAR LF@x$1
 POPS LF@x$1
 
-DEFVAR LF@$$tmp_0$1
-MOVE LF@$$tmp_0$1 LF@x$1
-WRITE LF@$$tmp_0$1
+DEFVAR LF@retVal$1
+PUSHS LF@x$1
 PUSHS LF@y$1
-PUSHS GF@__globNum
 ADDS
-POPS LF@y$1
+POPS LF@retVal$1
 
-PUSHS LF@y$1
+PUSHS LF@retVal$1
 POPFRAME
 RETURN
 
@@ -28,22 +26,24 @@ CREATEFRAME
 PUSHFRAME
 
 
-DEFVAR LF@stringVal$1
-DEFVAR LF@intVal$1
-DEFVAR GF@__globNum
-DEFVAR LF@funRet$1
-PUSHS string@Ahoj\032svete\010
-POPS LF@stringVal$1
+DEFVAR LF@a$1
+PUSHS int@0
+POPS LF@a$1
 
-PUSHS int@5
-POPS LF@intVal$1
+DEFVAR LF@$$tmp_0$1
+    # While loop
+LABEL $while_start_0
+PUSHS LF@a$1
+PUSHS int@4
+LTS
+POPS LF@$$tmp_0$1
+JUMPIFEQ $while_end_1 LF@$$tmp_0$1 bool@false
+JUMPIFEQ $while_end_1 LF@$$tmp_0$1 nil@nil
+PUSHS LF@a$1
+PUSHS int@2
+CALL foo$2
+POPS LF@a$1
 
-PUSHS int@10
-POPS GF@__globNum
-
-PUSHS LF@stringVal$1
-PUSHS LF@intVal$1
-CALL foo$0
-POPS LF@funRet$1
-
+JUMP $while_start_0
+LABEL $while_end_1
 EXIT int@0

@@ -276,8 +276,24 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
     codeGen->indent += 1;
 
     // TODO: počet parametrů ze symtable
+    int paramCount = 0;
+    AstBin *nodeChildren = (AstBin *)node->children;
 
-    emitLine("\nLABEL %s$%d", node->token.value->stringVal, 0);
+    if (nodeChildren->left)
+    {
+        // PARAMS
+        AstN *paramsChildren = (AstN *)nodeChildren->left->children;
+        SLList *paramList = paramsChildren->childrenList;
+        ListItem *currentItem = paramList->firstItem;
+
+        while (currentItem != NULL)
+        {
+            paramCount += 1;
+            currentItem = currentItem->next;
+        }
+    }
+
+    emitLine("\nLABEL %s$%d", node->token.value->stringVal, paramCount);
 
     emitLine("CREATEFRAME");
     emitLine("PUSHFRAME\n");
@@ -299,7 +315,7 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
     }
 
     // Generování funkce main končí ukončením s návratovou hodnotou 0 (neověřená informace)
-    if (strcmp(node->token.value->stringVal, "main") == 0)
+    if (strcmp(node->token.value->stringVal, "main") == 0 && paramCount == 0)
     {
         emitLine("EXIT int@0");
     }
@@ -520,7 +536,26 @@ void genFunCall(AstNode *node, CodeGenerator *codeGen)
 
     // emitLine("");
     genNodeChildren(node, codeGen);
-    emitLine("CALL %s$%d", node->token.value->stringVal, 0);  // TODO: počet parametrů přepsat
+
+    // TODO: počet parametrů ze symtable!!!
+    int paramCount = 0;
+    AstBin *nodeChildren = (AstBin *)node->children;
+
+    if (nodeChildren->right)
+    {
+        // PARAMS
+        AstN *paramsChildren = (AstN *)nodeChildren->right->children;
+        SLList *paramList = paramsChildren->childrenList;
+        ListItem *currentItem = paramList->firstItem;
+
+        while (currentItem != NULL)
+        {
+            paramCount += 1;
+            currentItem = currentItem->next;
+        }
+    }
+
+    emitLine("CALL %s$%d", node->token.value->stringVal, paramCount);
 }
 
 /**
@@ -632,6 +667,9 @@ void genWhileStmt(AstNode *node, CodeGenerator *codeGen)
     char *labelStart = genUniqueLabel(codeGen, "while_start");
     char *labelEnd = genUniqueLabel(codeGen, "while_end");
 
+    // Potřeba definovat tempVar před vstupem do funkce, aby nedošlo ke znovudeklaraci
+    char *condRes = genTempVar(codeGen);
+    emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
     emitIndent(codeGen->indent);
     emitLine("# While loop");
 
@@ -642,8 +680,6 @@ void genWhileStmt(AstNode *node, CodeGenerator *codeGen)
     genNode(cond, codeGen);
 
     // 3. Kontrola podmienky (výsledok je na zásobníku)
-    char *condRes = genTempVar(codeGen);
-    emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
     emit("POPS LF@%s$%d\n", condRes, codeGen->frameDepth);
 
     // Ak false alebo nil, skok na koniec

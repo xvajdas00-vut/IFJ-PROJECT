@@ -1,28 +1,30 @@
-[DEBUG] Resolving call to 'write'
-[DEBUG]  argc = 1
-[DEBUG]  -> Found exact match 'write$1'
-[DEBUG]    arg 0: got=1 expected=1
-[CLASS_DEC  Program]
-└─ [FUN_DEC  main]
-   ├─ [PARAMS ]
-   └─ [BLOCK ]
-      ├─ [VAR_DEC  s1]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s1]
-      │  └─ [LITERAL  Hello]
-      ├─ [VAR_DEC  s2]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s2]
-      │  └─ [LITERAL   World]
-      ├─ [VAR_DEC  s3]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s3]
-      │  └─ [EXPRESSION '+' NULL]
-      │     ├─ [IDENTIFIER  s1]
-      │     └─ [IDENTIFIER  s2]
-      └─ [VAR_ASSIGN ]
-         ├─ [IDENTIFIER  __d]
-         └─ [IFJ  write]
-            └─ [FUN_CALL  write]
-               └─ [PARAMS ]
-                  └─ [IDENTIFIER  s3]
+.IFJcode25
+JUMP main$0
+
+LABEL main$0
+CREATEFRAME
+PUSHFRAME
+
+
+DEFVAR LF@s1$1
+PUSHS string@Hello
+POPS LF@s1$1
+
+DEFVAR LF@s2$1
+PUSHS string@\032World
+POPS LF@s2$1
+
+DEFVAR LF@s3$1
+PUSHS LF@s1$1
+PUSHS LF@s2$1
+ADDS
+POPS LF@s3$1
+
+DEFVAR LF@$$tmp_0$1
+MOVE LF@$$tmp_0$1 LF@s3$1
+WRITE LF@$$tmp_0$1
+POPS GF@__d
+
+RETURN
+
+EXIT int@0

@@ -1093,7 +1093,7 @@ AstNode* parseWhile(Parser* parser)
     parserValidate(parser, LPAR, "Invalid syntax, expected '(' after identifier");
     parserAdvance(parser);
 
-    AstNode* node = astCreateNode(AST_IF_STMT);
+    AstNode* node = astCreateNode(AST_WHILE);
     AstBin* children = node->children;
     children->left = parseExp(parser);
     if (!children->left)

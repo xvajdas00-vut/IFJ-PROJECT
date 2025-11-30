@@ -484,7 +484,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         AstNode* call = callItem->item;
         const char* name = call->token.value->stringVal;
 
-        printf("[DEBUG] Resolving call to '%s'\n", name);
+        // printf("[DEBUG] Resolving call to '%s'\n", name);
 
         // --------------------------
         // Get argument count
@@ -494,7 +494,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         if (paramsNode && paramsNode->type == AST_PARAMS)
             argc = ((AstN*)paramsNode->children)->childrenList->count;
 
-        printf("[DEBUG]  argc = %d\n", argc);
+        // printf("[DEBUG]  argc = %d\n", argc);
 
         // =====================================================================
         // 1) Exact function name$argc
@@ -502,7 +502,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         Symbol* exact = findFunctionExact(stack, name, argc);
         if (exact)
         {
-            printf("[DEBUG]  -> Found exact match '%s'\n", exact->name);
+            // printf("[DEBUG]  -> Found exact match '%s'\n", exact->name);
 
             // type-check arguments
             ListItem* argItem = ((AstN*)paramsNode->children)->childrenList->firstItem;
@@ -515,7 +515,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
                 ExprType expected = exact->paramTypes[i];
                 ExprType got = arg->expressionType;
 
-                printf("[DEBUG]    arg %d: got=%d expected=%d\n", i, got, expected);
+                // printf("[DEBUG]    arg %d: got=%d expected=%d\n", i, got, expected);
 
                 if ((expected & got) == 0 && expected != TYPE_UNKNOWN)
                 {
@@ -537,7 +537,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         Symbol* getter = findGetter(stack, name);
         if (getter)
         {
-            printf("[DEBUG]  -> Found getter '%s'\n", getter->name);
+            // printf("[DEBUG]  -> Found getter '%s'\n", getter->name);
 
             if (argc != 0)
                 errorExit(SEM_ARG, "Getter cannot take arguments", call->token.line, &call->token);
@@ -554,7 +554,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         Symbol* setter = findSetter(stack, name);
         if (setter)
         {
-            printf("[DEBUG]  -> Found setter '%s', but cannot be called\n", setter->name);
+            // printf("[DEBUG]  -> Found setter '%s', but cannot be called\n", setter->name);
 
             errorExit(SEM_TYPE, "Setter cannot be called as a function", call->token.line,
                       &call->token);
@@ -566,7 +566,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         Symbol* overload = findFunctionAnyArity(stack, name);
         if (overload)
         {
-            printf("[DEBUG]  -> Found overload with different arity '%s'\n", overload->name);
+            // printf("[DEBUG]  -> Found overload with different arity '%s'\n", overload->name);
 
             errorExit(SEM_ARG, "Wrong number of arguments", call->token.line, &call->token);
         }
@@ -574,7 +574,7 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
         // =====================================================================
         // 5) No match at all → undefined function
         // =====================================================================
-        printf("[DEBUG]  -> Function '%s' not defined\n", name);
+        // printf("[DEBUG]  -> Function '%s' not defined\n", name);
 
         errorExit(SEM_UNDEF, "Call to undefined function", call->token.line, &call->token);
     }
