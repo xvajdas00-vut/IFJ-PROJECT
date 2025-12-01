@@ -81,6 +81,7 @@ int main(int argc, char const* argv[])
             errorExit(INTERNAL_ERROR, "Failed to create symbol table", 0, NULL);
         }
         symTableStackPush(symStack);
+
         initScanner(scanner, source);
 
         // Prológ import "ifj25" for Ifj
@@ -105,12 +106,25 @@ int main(int argc, char const* argv[])
         semanticResolveCheckLater(resolveLater, parser->symStack);
         // int prefix[128] = {0};
         // printASTTree(parser->root, 0, 0, prefix);
-        printSymTableGrid(symStack);
+
+        checkFunDec(symStack->scopes[0]);
+
         if (parser->root)
         {
             // Kódovanie do IFJcode25
-            generate(parser->root);
+            generate(parser->root, symStack);
             astDispose(parser->root);
+            parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
+        }
+
+        if (resolveLater) {
+             ListItem* current = resolveLater->firstItem;
+             while (current) {
+                 ListItem* next = current->next;
+                 free(current);
+                 current = next;
+             }
+             free(resolveLater);
         }
 
         freeSymTableStack(symStack);
@@ -231,6 +245,7 @@ int main(int argc, char const* argv[])
             {
                 printASTTree(parser->root, 0, 0, prefix);
                 astDispose(parser->root);
+                parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
             }
 
             freeSymTableStack(symStack);
@@ -265,10 +280,21 @@ int main(int argc, char const* argv[])
                 errorExit(SYNTAX_ERROR, "Invalid prologue", 0, NULL);
             }
 
-            SLList* resolveLater = NULL;
+            SLList* resolveLater = listInit();
+
+            if (!resolveLater)
+            {
+                disposeScanner(scanner);
+                free(scanner);
+                freeSymTableStack(symStack);
+                fclose(source);
+                errorExit(INTERNAL_ERROR, "Failed to init list", 0, NULL);
+            }
+
             Parser* parser = parserInit(scanner, symStack, resolveLater);
             if (!parser)
             {
+                listDispose(resolveLater);
                 disposeScanner(scanner);
                 free(scanner);
                 freeSymTableStack(symStack);
@@ -276,14 +302,31 @@ int main(int argc, char const* argv[])
                 errorExit(INTERNAL_ERROR, "Failed to init parser", 0, NULL);
             }
 
-            int prefix[128] = {0};
+            // Načítanie vstavaných funkcií
+            loadIFJBuiltins(symStack);
+
+            //int prefix[128] = {0};
             parseProgram(parser);
 
+            semanticResolveCheckLater(resolveLater, parser->symStack);
+            checkFunDec(symStack->scopes[0]);
+            
             if (parser->root)
             {
-                printASTTree(parser->root, 0, 1, prefix);
-                generate(parser->root);
+                //printASTTree(parser->root, 0, 1, prefix);
+                generate(parser->root, symStack);
                 astDispose(parser->root);
+                parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
+            }
+
+            if (resolveLater) {
+                ListItem* current = resolveLater->firstItem;
+                while (current) {
+                    ListItem* next = current->next;
+                    free(current); // Uvoľníme len ListItem, nie current->item (ten je už free)
+                    current = next;
+                }
+                free(resolveLater);
             }
 
             freeSymTableStack(symStack);

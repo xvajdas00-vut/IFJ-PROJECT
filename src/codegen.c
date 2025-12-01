@@ -21,8 +21,9 @@
 /**
  * @brief Initialize code generator
  */
-void codeGeneratorInit(CodeGenerator *codeGen)
+void codeGeneratorInit(CodeGenerator *codeGen, SymTableStack *symStack)
 {
+    codeGen->symStack = symStack;
     codeGen->frameDepth = 0;
     codeGen->inFunction = false;
     codeGen->labelCounter = 0;
@@ -82,13 +83,13 @@ char *genTempVar(CodeGenerator *gen)
  * @brief Start generating output code.
  * @param astRoot Pointer to initialised AST node representing root node of AST.
  */
-void generate(AstNode *astRoot)
+void generate(AstNode *astRoot, SymTableStack *symStack)
 {
-    int prefix[128] = {0};
-    printASTTree(astRoot, 0, 0, prefix);
+    //int prefix[128] = {0};
+    //printASTTree(astRoot, 0, 0, prefix);
 
     CodeGenerator codeGen;
-    codeGeneratorInit(&codeGen);
+    codeGeneratorInit(&codeGen, symStack);
 
     // AstRoot odkazuje na class Program (jediná class celého souboru?)
     genNode(astRoot, &codeGen);
@@ -116,6 +117,14 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
 
         case AST_FUN_DEC:
             genFunDec(node, codeGen);
+            break;
+
+        case AST_FUN_SET:
+            genFunSet(node, codeGen);
+            break;
+
+        case AST_FUN_GET:
+            genFunGet(node, codeGen);
             break;
 
         case AST_RETURN:
@@ -146,6 +155,14 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
             genFunCall(node, codeGen);
             break;
 
+        case AST_IF_STMT:
+            genIfStmt(node, codeGen);
+            break;
+
+        case AST_IF_ELSE_STMT:
+            genIfElseStmt(node, codeGen);
+            break;
+
         case AST_IFJ:
             genIfj(node, codeGen);
             break;
@@ -166,7 +183,6 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
                               // uvidím co tahle změna rozbije
             // genNodeChildren(node, codeGen);
             genOperator(node, codeGen);
-            break;
 
         default:
             break;
@@ -180,19 +196,62 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
 void genClassDec(AstNode *node, CodeGenerator *codeGen)
 {
     emitLine(".IFJcode25");
-    emitLine("JUMP main$0");
-    // emitLine("CREATEFRAME");
-    // emitLine("PUSHFRAME");
+    emitLine("JUMP $$main_entry");  // Skok přes funkce
 
-    // emitLine("JUMP $$main_entry");
+    // 1. Generuj VŠECHNY funkce (včetně main)
+    if (node->children) {
+        AstN *children = (AstN *)node->children;
+        if (children->childrenList) {
+            ListItem *item = children->childrenList->firstItem;
+            while(item) {
+                if(item->item->type == AST_FUN_DEC || 
+                   item->item->type == AST_FUN_GET || 
+                   item->item->type == AST_FUN_SET) {
+                    genNode(item->item, codeGen);
+                }
+                item = item->next;
+            }
+        }
+    }
 
-    genNodeChildren(node, codeGen);
+    // 2. Vstupní bod programu
+    emitLine("\nLABEL $$main_entry");
 
-    // Vstupný bod programu
-    // emitLine("\n# Main entry point");
-    // emitLine("LABEL $$main_entry");
-    // emitLine("CALL main$0");
-    // emitLine("EXIT int@0");
+    // 3. Definuj globální proměnné
+    if (codeGen->symStack && codeGen->symStack->top >= 0)
+    {
+        Scope *globalScope = codeGen->symStack->scopes[0];
+        for (int i = 0; i < globalScope->size; i++)
+        {
+            Symbol *sym = globalScope->symbols[i];
+            if (sym && sym != TOMBSTONE && sym->kind == SYM_VAR)
+            {
+                emitLine("DEFVAR GF@%s", sym->name);
+                emitLine("MOVE GF@%s nil@nil", sym->name);
+            }
+        }
+    }
+
+    // 4. Globální přiřazení
+    if (node->children) {
+        AstN *children = (AstN *)node->children;
+        if (children->childrenList) {
+            ListItem *item = children->childrenList->firstItem;
+            while(item) {
+                if(item->item->type != AST_FUN_DEC && 
+                   item->item->type != AST_FUN_GET && 
+                   item->item->type != AST_FUN_SET &&
+                   item->item->type != AST_VAR_DEC) {
+                    genNode(item->item, codeGen);
+                }
+                item = item->next;
+            }
+        }
+    }
+
+    // 5. Zavolej main a ukonči
+    emitLine("CALL main$0");
+    emitLine("EXIT int@0");
 }
 
 /**
@@ -219,12 +278,13 @@ void genVarDec(AstNode *node, CodeGenerator *codeGen)
 
     if (node->token.type == GLOBAL_IDENTIFIER)
     {
-        emitLine("DEFVAR GF@%s", node->token.value->stringVal);
+        emitLine("MOVE GF@%s nil@nil", node->token.value->stringVal);
     }
 
     else if (node->token.type == IDENTIFIER)
     {
         emitLine("DEFVAR LF@%s$%d", node->token.value->stringVal, codeGen->frameDepth);
+        emitLine("MOVE LF@%s$%d nil@nil", node->token.value->stringVal, codeGen->frameDepth);
     }
 }
 
@@ -243,13 +303,20 @@ void genVarAssign(AstNode *node, CodeGenerator *codeGen)
     // Najprv vyhodnoť výraz (výsledok bude na zásobníku)
     genNode(right, codeGen);
 
-    if (left->token.type == GLOBAL_IDENTIFIER)
+    char *name = left->token.value->stringVal;
+    Symbol *sym = symTableStackFindSymbol(codeGen->symStack, name);
+
+    if (sym && sym->kind == SYM_SET)
     {
-        emitLine("POPS GF@%s\n", left->token.value->stringVal);
+        emitLine("CALL %s_set", name);
+    }
+    else if (left->token.type == GLOBAL_IDENTIFIER)
+    {
+        emitLine("POPS GF@%s\n", name);
     }
     else
     {
-        emitLine("POPS LF@%s$%d\n", left->token.value->stringVal, codeGen->frameDepth);
+        emitLine("POPS LF@%s$%d\n", name, codeGen->frameDepth);
     }
 }
 
@@ -293,6 +360,7 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
         }
     }
 
+    // Generujeme náveštie s počtom parametrov
     emitLine("\nLABEL %s$%d", node->token.value->stringVal, paramCount);
 
     emitLine("CREATEFRAME");
@@ -308,6 +376,8 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
     //  Funkce má return, vygeneruje jej až se dostane k jehi node
     if (codeGen->inFunction)
     {
+        emitLine("PUSHS nil@nil");
+        emitLine("POPFRAME");
         emitLine("RETURN\n");
         codeGen->inFunction = false;
         codeGen->frameDepth -= 1;
@@ -341,10 +411,6 @@ void genReturn(AstNode *node, CodeGenerator *codeGen)
 
     emitLine("POPFRAME");
     emitLine("RETURN\n");
-
-    codeGen->inFunction = false;
-    codeGen->frameDepth -= 1;
-    codeGen->indent -= 1;
 }
 
 /**
@@ -455,13 +521,25 @@ void genIdentifier(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
 
-    if (node->token.type == GLOBAL_IDENTIFIER)
+    char *name = node->token.value->stringVal;
+
+    // Zistíme, či je to Getter pomocou SymTable
+    Symbol *sym = symTableStackFindSymbol(codeGen->symStack, name);
+
+    if (sym && sym->kind == SYM_GET)
     {
-        emitLine("PUSHS GF@%s", node->token.value->stringVal);
+        // JE TO GETTER -> Voláme funkciu
+        // Predpokladám, že getter sa v IFJcode volá "meno_get" (podľa genFunGet)
+        emitLine("CALL %s_get", name);
+        // Výsledok je na zásobníku (z returnu funkcie), takže nemusíme robiť PUSHS
+    }
+    else if (node->token.type == GLOBAL_IDENTIFIER)
+    {
+        emitLine("PUSHS GF@%s", name);
     }
     else
     {
-        emitLine("PUSHS LF@%s$%d", node->token.value->stringVal, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", name, codeGen->frameDepth);
     }
 }
 
@@ -532,30 +610,30 @@ void genFunGet(AstNode *node, CodeGenerator *codeGen)
  */
 void genFunCall(AstNode *node, CodeGenerator *codeGen)
 {
-    codeGen->inFunction = false;
+    // 1. Získame zoznam argumentov
+    AstBin *bin = (AstBin *)node->children;
+    AstNode *argsNode = bin->right;  // AST_PARAMS s argumentmi
+    int argCount = 0;
 
-    // emitLine("");
-    genNodeChildren(node, codeGen);
-
-    // TODO: počet parametrů ze symtable!!!
-    int paramCount = 0;
-    AstBin *nodeChildren = (AstBin *)node->children;
-
-    if (nodeChildren->right)
+    // 2. Vygenerujeme kód pre argumenty (PUSHS)
+    if (argsNode)
     {
-        // PARAMS
-        AstN *paramsChildren = (AstN *)nodeChildren->right->children;
-        SLList *paramList = paramsChildren->childrenList;
-        ListItem *currentItem = paramList->firstItem;
-
-        while (currentItem != NULL)
+        AstN *listNode = (AstN *)argsNode->children;
+        if (listNode && listNode->childrenList)
         {
-            paramCount += 1;
-            currentItem = currentItem->next;
+            argCount = listNode->childrenList->count;
+
+            ListItem *item = listNode->childrenList->firstItem;
+            while (item)
+            {
+                genNode(item->item, codeGen);
+                item = item->next;
+            }
         }
     }
 
-    emitLine("CALL %s$%d", node->token.value->stringVal, paramCount);
+    // 3. Zavoláme funkciu so správnym počtom parametrov v náveští
+    emitLine("CALL %s$%d", node->token.value->stringVal, argCount);
 }
 
 /**
@@ -565,31 +643,37 @@ void genFunCall(AstNode *node, CodeGenerator *codeGen)
 void genIfStmt(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
+    if (node->children == NULL) return;
 
     AstBin *data = (AstBin *)node->children;
-
+    if (data == NULL || data->left == NULL || data->right == NULL) return;
+    
     char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
     emitIndent(codeGen->indent);
     emitLine("# If statement");
 
+    // 1. Vyhodnoť podmienku
     genNode(data->left, codeGen);
 
-    // Skoč na koniec ak je podmienka false (nil)
-    emitIndent(codeGen->indent);
-    emitLine("POPS GF@$$cond_temp");
-    emitIndent(codeGen->indent);
-    emitLine("JUMPIFEQ %s GF@$$cond_temp nil@nil", labelEnd);
+    // 2. Ulož výsledok do LOKÁLNEJ dočasnej premennej (Oprava chyby interpreteru)
+    char *condRes = genTempVar(codeGen);
+    emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
+    emit("POPS LF@%s$%d\n", condRes, codeGen->frameDepth);
 
-    // Telo if
+    // 3. Skontroluj podmienku (false alebo nil znamená nepravda)
+    emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labelEnd, condRes, codeGen->frameDepth);
+    emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labelEnd, condRes, codeGen->frameDepth);
+
+    // 4. Telo if
     codeGen->indent++;
     genNode(data->right, codeGen);
     codeGen->indent--;
 
-    // Label konca
-    emitIndent(codeGen->indent);
+    // 5. Koniec
     emitLine("LABEL %s", labelEnd);
 
+    free(condRes);
     free(labelEnd);
 }
 
@@ -600,12 +684,19 @@ void genIfStmt(AstNode *node, CodeGenerator *codeGen)
 void genIfElseStmt(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
+    if (node->children == NULL) return;
 
     AstBin *data = (AstBin *)node->children;
+    if (data == NULL || data->left == NULL || data->right == NULL) return;
+    
     AstNode *cond = data->left;
 
     AstNode *blocksContainer = data->right;
+    if (blocksContainer == NULL || blocksContainer->children == NULL) return;
+    
     AstBin *blocks = (AstBin *)blocksContainer->children;
+    if (blocks == NULL) return;
+    
     AstNode *trueBlock = blocks->left;
     AstNode *falseBlock = blocks->right;
 
@@ -659,8 +750,11 @@ void genElseStmt(AstNode *node, CodeGenerator *codeGen)
 void genWhileStmt(AstNode *node, CodeGenerator *codeGen)
 {
     if (node == NULL) return;
+    if (node->children == NULL) return;
 
     AstBin *data = (AstBin *)node->children;
+    if (data == NULL || data->left == NULL || data->right == NULL) return;
+    
     AstNode *cond = data->left;
     AstNode *body = data->right;
 
@@ -892,6 +986,7 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
 
         // simply WRITE tmp0
         emit("WRITE LF@%s$%d\n", tmpNames[0], codeGen->frameDepth);
+        emit("PUSHS nil@nil\n");
 
         // write returns null -> nothing to push, but for expression contexts we may push nil
         // We'll leave it as statement-like: do not push anything.
@@ -1117,14 +1212,42 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         emit("EXIT int@25\n");
         emit("LABEL %s\n", endLabel);
 
-        // Use STRI2INT result -> STRI2INT res s i
-        emit("STRI2INT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, s,
-             codeGen->frameDepth, i, codeGen->frameDepth);
+        char *len = genTempVar(codeGen);
+        char *cmpRes = genTempVar(codeGen);
+        emit("DEFVAR LF@%s$%d\n", len, codeGen->frameDepth);
+        emit("DEFVAR LF@%s$%d\n", cmpRes, codeGen->frameDepth);
+        
+        emit("STRLEN LF@%s$%d LF@%s$%d\n", len, codeGen->frameDepth, s, codeGen->frameDepth);
+
+        char *retZero = genUniqueLabel(codeGen, "ord_zero");
+        char *doOrd = genUniqueLabel(codeGen, "ord_do");
+
+        // i < 0
+        emit("LT LF@%s$%d LF@%s$%d int@0\n", cmpRes, codeGen->frameDepth, i, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", retZero, cmpRes, codeGen->frameDepth);
+
+        // i >= len (t.j. ak NOT i < len)
+        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", cmpRes, codeGen->frameDepth, i, codeGen->frameDepth, len, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", retZero, cmpRes, codeGen->frameDepth);
+
+        // OK
+        emit("STRI2INT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, s, codeGen->frameDepth, i, codeGen->frameDepth);
+        emit("JUMP %s\n", doOrd);
+
+        // Out of bounds
+        emit("LABEL %s\n", retZero);
+        emit("MOVE LF@%s$%d int@0\n", res, codeGen->frameDepth);
+
+        emit("LABEL %s\n", doOrd);
         emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
 
-        free(res);
-        free(tt);
-        free(tt2);
+        free(res); 
+        free(tt); 
+        free(tt2); 
+        free(len); 
+        free(cmpRes); 
+        free(retZero); 
+        free(doOrd);
     }
     else if (strcmp(fname, "chr") == 0)
     {
@@ -1160,7 +1283,9 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *i = tmpNames[1];
         char *j = tmpNames[2];
         char *tt = genTempVar(codeGen);
+
         emit("DEFVAR LF@%s$%d\n", tt, codeGen->frameDepth);
+
         emit("TYPE LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, s, codeGen->frameDepth);
         emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, tt, codeGen->frameDepth);
         emit("EXIT int@25\n");
@@ -1201,9 +1326,9 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
              codeGen->frameDepth);
         emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
         // if i >= len -> nil
-        emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth,
+        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth,
              len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", returnNil, tt, codeGen->frameDepth);
         // if j > len -> nil
         emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, j, codeGen->frameDepth,
              len, codeGen->frameDepth);
@@ -1225,9 +1350,9 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
 
         emit("LABEL %s\n", loopLabel);
         // if idx >= j -> jump end
-        emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, idx, codeGen->frameDepth,
+        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, idx, codeGen->frameDepth,
              j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", endLabel, tt, codeGen->frameDepth);
+        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", endLabel, tt, codeGen->frameDepth);
 
         // GETCHAR tmpchar = GETCHAR(s, idx)
         char *tmpchar = genTempVar(codeGen);
@@ -1352,6 +1477,152 @@ void genParams(AstNode *node, CodeGenerator *codeGen)
     }
 }
 
+void genDynamicArithmetic(TokenType op, CodeGenerator *codeGen)
+{
+    char *b = genTempVar(codeGen);
+    char *a = genTempVar(codeGen);
+    char *tb = genTempVar(codeGen);
+    char *ta = genTempVar(codeGen);
+
+    emitLine("DEFVAR LF@%s$%d", b, codeGen->frameDepth);
+    emitLine("DEFVAR LF@%s$%d", a, codeGen->frameDepth);
+    emitLine("DEFVAR LF@%s$%d", tb, codeGen->frameDepth);
+    emitLine("DEFVAR LF@%s$%d", ta, codeGen->frameDepth);
+
+    emitLine("POPS LF@%s$%d", b, codeGen->frameDepth);
+    emitLine("POPS LF@%s$%d", a, codeGen->frameDepth);
+    emitLine("TYPE LF@%s$%d LF@%s$%d", tb, codeGen->frameDepth, b, codeGen->frameDepth);
+    emitLine("TYPE LF@%s$%d LF@%s$%d", ta, codeGen->frameDepth, a, codeGen->frameDepth);
+
+    char *lEnd = genUniqueLabel(codeGen, "op_end");
+
+    if (op == PLUS)
+    {
+        char *lNotStr = genUniqueLabel(codeGen, "not_str");
+        emitLine("JUMPIFNEQ %s LF@%s$%d string@string", lNotStr, ta, codeGen->frameDepth);
+        emitLine("JUMPIFNEQ %s LF@%s$%d string@string", lNotStr, tb, codeGen->frameDepth);
+
+        emitLine("CONCAT LF@%s$%d LF@%s$%d LF@%s$%d", a, codeGen->frameDepth, a, codeGen->frameDepth, b, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", a, codeGen->frameDepth);
+        emitLine("JUMP %s", lEnd);
+
+        emitLine("LABEL %s", lNotStr);
+        free(lNotStr);
+    }
+
+    char *lFloat = genUniqueLabel(codeGen, "op_flt");
+    char *lInt = genUniqueLabel(codeGen, "op_int");
+
+    if (op == DIVIDE) {
+        emitLine("JUMP %s", lFloat);
+    }
+
+    emitLine("JUMPIFEQ %s LF@%s$%d string@float", lFloat, ta, codeGen->frameDepth);
+    emitLine("JUMPIFEQ %s LF@%s$%d string@float", lFloat, tb, codeGen->frameDepth);
+
+    emitLine("LABEL %s", lInt);
+    emitLine("PUSHS LF@%s$%d", a, codeGen->frameDepth);
+    emitLine("PUSHS LF@%s$%d", b, codeGen->frameDepth);
+    if (op == PLUS) emitLine("ADDS");
+    else if (op == MINUS) emitLine("SUBS");
+    else if (op == MULTIPLY) emitLine("MULS");
+    emitLine("JUMP %s", lEnd);
+
+    emitLine("LABEL %s", lFloat);
+    char *lAOk = genUniqueLabel(codeGen, "a_ok");
+    char *lBOk = genUniqueLabel(codeGen, "b_ok");
+
+    emitLine("JUMPIFEQ %s LF@%s$%d string@float", lAOk, ta, codeGen->frameDepth);
+    emitLine("INT2FLOAT LF@%s$%d LF@%s$%d", a, codeGen->frameDepth, a, codeGen->frameDepth);
+    emitLine("LABEL %s", lAOk);
+
+    emitLine("JUMPIFEQ %s LF@%s$%d string@float", lBOk, tb, codeGen->frameDepth);
+    emitLine("INT2FLOAT LF@%s$%d LF@%s$%d", b, codeGen->frameDepth, b, codeGen->frameDepth);
+    emitLine("LABEL %s", lBOk);
+
+    emitLine("PUSHS LF@%s$%d", a, codeGen->frameDepth);
+    emitLine("PUSHS LF@%s$%d", b, codeGen->frameDepth);
+    if (op == PLUS) emitLine("ADDS");
+    else if (op == MINUS) emitLine("SUBS");
+    else if (op == MULTIPLY) emitLine("MULS");
+    else if (op == DIVIDE) emitLine("DIVS");
+
+    emitLine("LABEL %s", lEnd);
+
+    free(b); free(a); free(tb); free(ta);
+    free(lFloat); free(lInt); free(lEnd); free(lAOk); free(lBOk);
+}
+
+void genDynamicComparison(TokenType op, CodeGenerator *codeGen)
+{
+    // Vygenerujeme dočasné premenné
+    char *b = genTempVar(codeGen);
+    char *a = genTempVar(codeGen);
+    char *tb = genTempVar(codeGen);
+    char *ta = genTempVar(codeGen);
+
+    // Definícia a načítanie hodnôt zo zásobníka
+    emit("DEFVAR LF@%s$%d\n", b, codeGen->frameDepth);
+    emit("DEFVAR LF@%s$%d\n", a, codeGen->frameDepth);
+    emit("DEFVAR LF@%s$%d\n", tb, codeGen->frameDepth);
+    emit("DEFVAR LF@%s$%d\n", ta, codeGen->frameDepth);
+
+    emit("POPS LF@%s$%d\n", b, codeGen->frameDepth);
+    emit("POPS LF@%s$%d\n", a, codeGen->frameDepth);
+    
+    // Zistíme typy
+    emit("TYPE LF@%s$%d LF@%s$%d\n", tb, codeGen->frameDepth, b, codeGen->frameDepth);
+    emit("TYPE LF@%s$%d LF@%s$%d\n", ta, codeGen->frameDepth, a, codeGen->frameDepth);
+
+    char *lFloat = genUniqueLabel(codeGen, "cmp_flt");
+    char *lEnd = genUniqueLabel(codeGen, "cmp_end");
+
+    // Ak je aspoň jeden operand float, musíme konvertovať na float
+    emit("JUMPIFEQ %s LF@%s$%d string@float\n", lFloat, ta, codeGen->frameDepth);
+    emit("JUMPIFEQ %s LF@%s$%d string@float\n", lFloat, tb, codeGen->frameDepth);
+    
+    // --- VETVA INT / STRING / BOOL / NIL (bez konverzie) ---
+    emit("PUSHS LF@%s$%d\n", a, codeGen->frameDepth);
+    emit("PUSHS LF@%s$%d\n", b, codeGen->frameDepth);
+    switch(op) {
+        case IS_SMALLER: emitLine("LTS"); break;
+        case IS_BIGGER: emitLine("GTS"); break;
+        case IS_EQUAL: emitLine("EQS"); break;
+        default: break; 
+    }
+    emit("JUMP %s\n", lEnd);
+
+    // --- VETVA FLOAT (konverzia int -> float) ---
+    emit("LABEL %s\n", lFloat);
+    char *lAOk = genUniqueLabel(codeGen, "cmp_a_ok");
+    char *lBOk = genUniqueLabel(codeGen, "cmp_b_ok");
+
+    // Konverzia A ak nie je float
+    emit("JUMPIFEQ %s LF@%s$%d string@float\n", lAOk, ta, codeGen->frameDepth);
+    emit("INT2FLOAT LF@%s$%d LF@%s$%d\n", a, codeGen->frameDepth, a, codeGen->frameDepth);
+    emit("LABEL %s\n", lAOk);
+
+    // Konverzia B ak nie je float
+    emit("JUMPIFEQ %s LF@%s$%d string@float\n", lBOk, tb, codeGen->frameDepth);
+    emit("INT2FLOAT LF@%s$%d LF@%s$%d\n", b, codeGen->frameDepth, b, codeGen->frameDepth);
+    emit("LABEL %s\n", lBOk);
+
+    emit("PUSHS LF@%s$%d\n", a, codeGen->frameDepth);
+    emit("PUSHS LF@%s$%d\n", b, codeGen->frameDepth);
+    switch(op) {
+        case IS_SMALLER: emitLine("LTS"); break;
+        case IS_BIGGER: emitLine("GTS"); break;
+        case IS_EQUAL: emitLine("EQS"); break;
+        default: break;
+    }
+
+    emit("LABEL %s\n", lEnd);
+    
+    // Uvoľnenie pamäte pre názvy
+    free(b); free(a); free(tb); free(ta);
+    free(lFloat); free(lEnd); free(lAOk); free(lBOk);
+}
+
 /**
  * @brief Generates code for an operator node (AST_OPERATOR).
  * @param node Pointer to the AST node representing an operator (+, -, *, /, <, >, etc.).
@@ -1362,33 +1633,23 @@ void genOperator(AstNode *node, CodeGenerator *codeGen)
 
     AstBin *data = (AstBin *)node->children;
 
-    /* -----------------------------------------------------------
-     * 1. LOGICKÉ OPERÁTORY (Short-circuit evaluation)
-     * Tieto operátory si riadia vyhodnocovanie operandov samé.
-     * ----------------------------------------------------------- */
     if (node->token.type == LOGICAL_AND)
     {
-        // A && B (ak A je false/nil, B sa nevyhodnocuje a výsledok je false)
         char *labEnd = genUniqueLabel(codeGen, "and_end");
         char *labFalse = genUniqueLabel(codeGen, "and_false");
 
-        // 1. Vyhodnoť ľavý operand
         genNode(data->left, codeGen);
 
-        // Skontroluj výsledok A
         char *tmp = genTempVar(codeGen);
         emit("DEFVAR LF@%s$%d\n", tmp, codeGen->frameDepth);
         emit("POPS LF@%s$%d\n", tmp, codeGen->frameDepth);
 
-        // Ak je false alebo nil -> skok na false label
         emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labFalse, tmp, codeGen->frameDepth);
         emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labFalse, tmp, codeGen->frameDepth);
 
-        // Inak vyhodnoť B (výsledok B bude výsledkom celého výrazu)
         genNode(data->right, codeGen);
         emit("JUMP %s\n", labEnd);
 
-        // False vetva -> push false
         emit("LABEL %s\n", labFalse);
         emit("PUSHS bool@false\n");
 
@@ -1396,15 +1657,13 @@ void genOperator(AstNode *node, CodeGenerator *codeGen)
         free(tmp);
         free(labEnd);
         free(labFalse);
-        return;  // Končíme, pre AND už nič viac nerobíme
+        return;
     }
     else if (node->token.type == LOGICAL_OR)
     {
-        // A || B (ak A je pravda, B sa nevyhodnocuje a výsledok je true)
         char *labEnd = genUniqueLabel(codeGen, "or_end");
         char *labTrue = genUniqueLabel(codeGen, "or_true");
 
-        // 1. Vyhodnoť ľavý operand
         genNode(data->left, codeGen);
 
         char *tmp = genTempVar(codeGen);
@@ -1414,21 +1673,17 @@ void genOperator(AstNode *node, CodeGenerator *codeGen)
         char *checkNil = genUniqueLabel(codeGen, "or_check_nil");
         char *goCalcB = genUniqueLabel(codeGen, "or_calc_b");
 
-        // Logika: Ak je false -> skontroluj nil. Ak je nil -> počítaj B. Inak je to true.
         emit("JUMPIFEQ %s LF@%s$%d bool@false\n", checkNil, tmp, codeGen->frameDepth);
-        emit("JUMP %s\n", labTrue);  // Nie je false, a nie je to checkNil -> je to True
+        emit("JUMP %s\n", labTrue);
 
         emit("LABEL %s\n", checkNil);
         emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", goCalcB, tmp, codeGen->frameDepth);
-        emit("JUMP %s\n", labTrue);  // Je false, ale nie nil -> True (v IFJ25 to tak nie je, ale
-                                     // logika: iba false a nil sú falsey)
+        emit("JUMP %s\n", labTrue);
 
-        // Vyhodnoť B
         emit("LABEL %s\n", goCalcB);
         genNode(data->right, codeGen);
         emit("JUMP %s\n", labEnd);
 
-        // True vetva -> push true
         emit("LABEL %s\n", labTrue);
         emit("PUSHS bool@true\n");
 
@@ -1438,65 +1693,49 @@ void genOperator(AstNode *node, CodeGenerator *codeGen)
         free(labTrue);
         free(checkNil);
         free(goCalcB);
-        return;  // Končíme
+        return;
     }
 
-    /* -----------------------------------------------------------
-     * 2. BEŽNÉ OPERÁTORY (+, -, *, /, <, >, ==, is)
-     * Najprv vyhodnotíme oba operandy na zásobník.
-     * ----------------------------------------------------------- */
-
     genNode(data->left, codeGen);
-    // Poznámka: Pre 'is' je pravý operand AST_TYPE, pre ktorý zavoláme genType
-    // (ten pushne string s názvom typu na stack)
     genNode(data->right, codeGen);
 
     switch (node->token.type)
     {
-        // Aritmetika
         case PLUS:
-            emitLine("ADDS");
-            break;
         case MINUS:
-            emitLine("SUBS");
-            break;
         case MULTIPLY:
-            emitLine("MULS");
-            break;
         case DIVIDE:
-            emitLine("DIVS");
+            genDynamicArithmetic(node->token.type, codeGen);
             break;
 
-        // Relácie
+        // Relácie s dynamickou konverziou
         case IS_SMALLER:
-            emitLine("LTS");
+            genDynamicComparison(IS_SMALLER, codeGen);
             break;
         case IS_BIGGER:
-            emitLine("GTS");
+            genDynamicComparison(IS_BIGGER, codeGen);
             break;
         case IS_EQUAL:
-            emitLine("EQS");
+            genDynamicComparison(IS_EQUAL, codeGen);
             break;
 
-        case IS_NOT_EQUAL:
-            emitLine("EQS");
-            emitLine("NOTS");  // != je negácia ==
+        case IS_NOT_EQUAL: // != je negácia ==
+            genDynamicComparison(IS_EQUAL, codeGen);
+            emitLine("NOTS");
             break;
 
-        case IS_SMALLER_OR_EQUAL:
-            emitLine("GTS");   // Ak a > b ...
-            emitLine("NOTS");  // ... neguj -> a <= b
+        case IS_SMALLER_OR_EQUAL: // <= je negácia >
+            genDynamicComparison(IS_BIGGER, codeGen);
+            emitLine("NOTS");
             break;
 
-        case IS_BIGGER_OR_EQUAL:
-            emitLine("LTS");   // Ak a < b ...
-            emitLine("NOTS");  // ... neguj -> a >= b
+        case IS_BIGGER_OR_EQUAL: // >= je negácia <
+            genDynamicComparison(IS_SMALLER, codeGen);
+            emitLine("NOTS");
             break;
 
-        // Operátor IS
         case KW_IS:
         {
-            // Na zásobníku: [..., Hodnota, OčakávanýTypString]
             char *wantedType = genTempVar(codeGen);
             char *val = genTempVar(codeGen);
             char *actualType = genTempVar(codeGen);
@@ -1505,41 +1744,29 @@ void genOperator(AstNode *node, CodeGenerator *codeGen)
             emit("DEFVAR LF@%s$%d\n", val, codeGen->frameDepth);
             emit("DEFVAR LF@%s$%d\n", actualType, codeGen->frameDepth);
 
-            // 1. Popni operandy
-            emit("POPS LF@%s$%d\n", wantedType, codeGen->frameDepth);  // String z genType
-            emit("POPS LF@%s$%d\n", val, codeGen->frameDepth);         // Hodnota výrazu
+            emit("POPS LF@%s$%d\n", wantedType, codeGen->frameDepth);
+            emit("POPS LF@%s$%d\n", val, codeGen->frameDepth);
 
-            // 2. Zisti skutočný typ hodnoty
-            emit("TYPE LF@%s$%d LF@%s$%d\n", actualType, codeGen->frameDepth, val,
-                 codeGen->frameDepth);
+            emit("TYPE LF@%s$%d LF@%s$%d\n", actualType, codeGen->frameDepth, val, codeGen->frameDepth);
 
             char *isTrue = genUniqueLabel(codeGen, "is_true");
             char *isFalse = genUniqueLabel(codeGen, "is_false");
             char *endIs = genUniqueLabel(codeGen, "is_end");
             char *checkExact = genUniqueLabel(codeGen, "is_check_exact");
 
-            // 3. Špeciálna kontrola pre Num (v IFJ25 je Num = int alebo float)
-            // genType pre Num vracia "float" (dohoda).
-            // Ak wantedType == "float", akceptujeme "int" aj "float".
-            emit("JUMPIFNEQ %s LF@%s$%d string@float\n", checkExact, wantedType,
-                 codeGen->frameDepth);
+            emit("JUMPIFNEQ %s LF@%s$%d string@float\n", checkExact, wantedType, codeGen->frameDepth);
 
-            // Sme v kontrole pre Num:
             emit("JUMPIFEQ %s LF@%s$%d string@int\n", isTrue, actualType, codeGen->frameDepth);
             emit("JUMPIFEQ %s LF@%s$%d string@float\n", isTrue, actualType, codeGen->frameDepth);
-            emit("JUMP %s\n", isFalse);  // Ani int, ani float -> false
+            emit("JUMP %s\n", isFalse);
 
-            // 4. Presná zhoda (String, Bool, Null)
             emit("LABEL %s\n", checkExact);
-            emit("JUMPIFEQ %s LF@%s$%d LF@%s$%d\n", isTrue, actualType, codeGen->frameDepth,
-                 wantedType, codeGen->frameDepth);
+            emit("JUMPIFEQ %s LF@%s$%d LF@%s$%d\n", isTrue, actualType, codeGen->frameDepth, wantedType, codeGen->frameDepth);
 
-            // False vetva
             emit("LABEL %s\n", isFalse);
             emit("PUSHS bool@false\n");
             emit("JUMP %s\n", endIs);
 
-            // True vetva
             emit("LABEL %s\n", isTrue);
             emit("PUSHS bool@true\n");
 
@@ -1590,34 +1817,55 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
                 {
                     ListItem *nextItem = currentItem->next;
 
-                    if (nextItem && nextItem->item->type == AST_ELSE_STMT)
+                    // Musíme zistiť, či 'nextItem' je ELSE.
+                    // Keďže parser vracia pre ELSE typ AST_IF_STMT, musíme sa pozrieť hlbšie.
+                    // ELSE nemá podmienku (left == NULL).
+                    bool isNextElse = false;
+                    if (nextItem && nextItem->item->type == AST_IF_STMT)
+                    {
+                        AstBin *nextData = (AstBin *)nextItem->item->children;
+                        if (nextData != NULL && nextData->left == NULL)
+                        {
+                            isNextElse = true;
+                        }
+                    }
+
+                    if (isNextElse)
                     {
                         // Máme IF nasledovaný ELSE -> generujeme plný IF-ELSE
-                        // Vytvoríme "fake" uzol, aby sme mohli použiť genIfElseStmt
-                        // alebo zavoláme upravenú verziu priamo tu.
-
-                        // Keďže genIfElseStmt očakáva jeden uzol s oboma vetvami (čo nemáme),
-                        // napíšeme logiku spojenia priamo sem:
-
                         AstNode *ifNode = currentItem->item;
-                        AstNode *elseNode = nextItem->item;
+                        AstNode *elseNode =
+                            nextItem->item;  // Toto je ten "fake" IF, ktorý je v skutočnosti ELSE
 
                         // Získanie dát
+                        if (ifNode->children == NULL || elseNode->children == NULL) {
+                            // Fallback to standard processing
+                            genNode(currentItem->item, codeGen);
+                            currentItem = currentItem->next;
+                            continue;
+                        }
+                        
                         AstBin *ifData = (AstBin *)ifNode->children;
-                        AstBin *elseData =
-                            (AstBin *)
-                                elseNode->children;  // else má block v 'right' podľa parseElse
+                        AstBin *elseData = (AstBin *)elseNode->children;
+                        
+                        if (ifData == NULL || elseData == NULL || ifData->left == NULL || 
+                            ifData->right == NULL || elseData->right == NULL) {
+                            // Fallback to standard processing
+                            genNode(currentItem->item, codeGen);
+                            currentItem = currentItem->next;
+                            continue;
+                        }
 
                         AstNode *cond = ifData->left;
                         AstNode *trueBlock = ifData->right;
-                        AstNode *falseBlock = elseData->right;  // parseElse dáva blok doprava
+                        AstNode *falseBlock = elseData->right;  // ELSE blok je vpravo
 
-                        // Generovanie kódu (skopírované a upravené z genIfElseStmt)
+                        // --- Generovanie kódu (IF-ELSE) ---
                         char *labelElse = genUniqueLabel(codeGen, "if_else");
                         char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
                         emitIndent(codeGen->indent);
-                        emitLine("# If-Else statement (merged from flat list)");
+                        emitLine("# If-Else statement (merged)");
 
                         // 1. Podmienka
                         genNode(cond, codeGen);
@@ -1669,7 +1917,10 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
         default:
             // AstBin
             {
+                if (node->children == NULL) break;
                 AstBin *nodeChildren = (AstBin *)node->children;
+                if (nodeChildren == NULL) break;
+                
                 if (nodeChildren->left)
                 {
                     genNode(nodeChildren->left, codeGen);

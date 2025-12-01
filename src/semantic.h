@@ -30,4 +30,5 @@ void semanticExpression(AstNode* node);
 void semanticAssignment(AstNode* node);
 void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack);
 Symbol* findGetter(SymTableStack* stack, const char* base);
+bool checkFunDec(Scope* globalScope);
 #endif  // SEMANTIC_H
