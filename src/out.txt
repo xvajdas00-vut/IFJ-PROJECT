@@ -1,0 +1,90 @@
+.IFJcode25
+
+# Built-in function definitions
+JUMP $$main
+
+
+
+LABEL main$0
+CREATEFRAME
+PUSHFRAME
+
+DEFVAR LF@a$1
+MOVE LF@a$1 nil@nil
+PUSHS int@5
+POPS LF@a$1
+
+DEFVAR LF@b$1
+MOVE LF@b$1 nil@nil
+PUSHS int@3
+POPS LF@b$1
+
+DEFVAR LF@result$1
+MOVE LF@result$1 nil@nil
+PUSHS LF@a$1
+PUSHS LF@b$1
+DEFVAR LF@$$tmp_0
+DEFVAR LF@$$tmp_1
+DEFVAR LF@$$tmp_2
+DEFVAR LF@$$tmp_3
+POPS LF@$$tmp_0
+POPS LF@$$tmp_1
+TYPE LF@$$tmp_2 LF@$$tmp_0
+TYPE LF@$$tmp_3 LF@$$tmp_1
+JUMPIFNEQ $not_str_1 LF@$$tmp_3 string@string
+JUMPIFNEQ $not_str_1 LF@$$tmp_2 string@string
+CONCAT LF@$$tmp_1 LF@$$tmp_1 LF@$$tmp_0
+PUSHS LF@$$tmp_1
+JUMP $op_end_0
+LABEL $not_str_1
+JUMPIFEQ $op_flt_2 LF@$$tmp_3 string@float
+JUMPIFEQ $op_flt_2 LF@$$tmp_2 string@float
+LABEL $op_int_3
+PUSHS LF@$$tmp_1
+PUSHS LF@$$tmp_0
+ADDS
+JUMP $op_end_0
+LABEL $op_flt_2
+JUMPIFEQ $a_ok_4 LF@$$tmp_3 string@float
+INT2FLOAT LF@$$tmp_1 LF@$$tmp_1
+LABEL $a_ok_4
+JUMPIFEQ $b_ok_5 LF@$$tmp_2 string@float
+INT2FLOAT LF@$$tmp_0 LF@$$tmp_0
+LABEL $b_ok_5
+PUSHS LF@$$tmp_1
+PUSHS LF@$$tmp_0
+ADDS
+LABEL $op_end_0
+POPS LF@result$1
+
+DEFVAR LF@$$tmp_4
+MOVE LF@$$tmp_4 LF@result$1
+DEFVAR LF@$$tmp_5
+TYPE LF@$$tmp_5 LF@$$tmp_4
+JUMPIFEQ $w_nil_7 LF@$$tmp_5 string@nil
+WRITE LF@$$tmp_4
+JUMP $w_end_8
+LABEL $w_nil_7
+WRITE string@null
+LABEL $w_end_8
+DEFVAR LF@$$tmp_6
+MOVE LF@$$tmp_6 string@\010
+DEFVAR LF@$$tmp_7
+TYPE LF@$$tmp_7 LF@$$tmp_6
+JUMPIFEQ $w_nil_10 LF@$$tmp_7 string@nil
+WRITE LF@$$tmp_6
+JUMP $w_end_11
+LABEL $w_nil_10
+WRITE string@null
+LABEL $w_end_11
+
+PUSHS nil@nil
+POPFRAME
+RETURN
+
+LABEL $$main
+CREATEFRAME
+PUSHFRAME
+CALL main$0
+POPFRAME
+EXIT int@0
