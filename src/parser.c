@@ -540,7 +540,7 @@ AstNode* parseClassDec(Parser* parser)
     AstNode* classNode = astCreateNode(AST_CLASS_DEC);
     tokenDeepCopy(&parser->current, &classNode->token);
 
-    char* msg2[] = {"'{'", "new line"};
+    char* msg2[] = {"Invalid syntax, expected '{'", "new line"};
     parserValidateSequence(parser, (TokenType[]){LCURLY, EOL}, msg2, 2);
 
     parserLookAhead(parser);
@@ -606,23 +606,9 @@ void parseStList(Parser* parser, SLList* list)
                 node = parseWhile(parser);
                 break;
             case KW_IF:
-                node = parseIf(parser);
-                listAppend(list, node);
-
+                parseIfChain(parser, list);
                 parserLookAhead(parser);
-                while (parser->lookAhead.type == KW_ELSE)
-                {
-                    parserAdvance(parser);
-                    parserLookAhead(parser);
-
-                    if (parser->lookAhead.type == KW_IF)
-                        node = parseIfElse(parser);
-                    else
-                        node = parseElse(parser);
-
-                    listAppend(list, node);
-                    parserLookAhead(parser);
-                }
+                continue;
                 break;
 
             case KW_VAR:
@@ -918,14 +904,14 @@ AstNode* parseVarDec(Parser* parser)
         errorExit(SYNTAX_ERROR, "Invalid syntax, expected id after 'var'", parser->current.line,
                   &parser->current);
 
-    int top = parser->symStack->top;
+    int top = parser->current.type == IDENTIFIER ? parser->symStack->top : 0;
 
     AstNode* leaf = astCreateNode(AST_VAR_DEC);
     tokenDeepCopy(&parser->current, &leaf->token);
     Symbol* funSym = scopeFindSymbol(parser->symStack->scopes[top], leaf->token.value->stringVal);
     if (funSym) errorExit(SEM_REDEF, "Redefining parameters", leaf->token.line, &leaf->token);
 
-    Symbol* symbol = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_CLASS, 0);
+    Symbol* symbol = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
     scopeAddSymbol(parser->symStack->scopes[top], symbol);
 
     parserAdvance(parser);
@@ -1014,14 +1000,19 @@ AstNode* parseReturn(Parser* parser)
 
     return node;
 }
+
 void parseIfChain(Parser* p, SLList* list)
 {
-    AstNode* node = NULL;
+    AstNode* node = parseIf(p);
+    listAppend(list, node);
     parserLookAhead(p);
+
     while (p->lookAhead.type == KW_ELSE)
     {
-        parserAdvance(p);
+        parserAdvance(p);  // consume ELSE
         parserLookAhead(p);
+
+        AstNode* node;
 
         if (p->lookAhead.type == KW_IF)
             node = parseIfElse(p);
@@ -1029,6 +1020,7 @@ void parseIfChain(Parser* p, SLList* list)
             node = parseElse(p);
 
         listAppend(list, node);
+
         parserLookAhead(p);
     }
 }
@@ -1057,12 +1049,11 @@ AstNode* parseIf(Parser* parser)
 
 AstNode* parseIfElse(Parser* parser)
 {
-    parserAdvance(parser);  // consume ELSE
     parserAdvance(parser);
     parserValidate(parser, LPAR, "Invalid syntax, expected '(' after identifier");
     parserAdvance(parser);
 
-    AstNode* node = astCreateNode(AST_IF_STMT);
+    AstNode* node = astCreateNode(AST_IF_ELSE_STMT);
     AstBin* children = node->children;
     children->left = parseExp(parser);
     semanticExpression(children->left);
@@ -1077,7 +1068,7 @@ AstNode* parseIfElse(Parser* parser)
 
 AstNode* parseElse(Parser* parser)
 {
-    AstNode* node = astCreateNode(AST_IF_STMT);
+    AstNode* node = astCreateNode(AST_ELSE_STMT);
     AstBin* children = node->children;
 
     symTableStackPush(parser->symStack);
@@ -1319,6 +1310,7 @@ AstNode* parseExp(Parser* parser)
         {
             assignTypeFromToken(node, parser);
             astStackPush(&stack, node);
+            parserAdvance(parser);
         }
         else if (action == 1)
         {
@@ -1327,58 +1319,41 @@ AstNode* parseExp(Parser* parser)
             {
                 astDispose(node);
                 reduced = reducePar(&stack);
-                if (!reduced)
-                    errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-                astStackPush(&stack, reduced);
+                parserAdvance(parser);
             }
             else if (top->token.type == LOGICAL_NOT)
             {
                 reduced = reduceNot(&stack);
-                if (!reduced)
-                    errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-                astStackPush(&stack, reduced);
+                parserAdvance(parser);
             }
             else
             {
                 if (parser->current.type == RPAR) parenCount++;
-
                 reduced = reduceExpression(&stack);
-                if (!reduced)
-                    errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-                astStackPush(&stack, reduced);
-                continue;
             }
+
+            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
+            astStackPush(&stack, reduced);
         }
         else
         {
             errorExit(SYNTAX_ERROR, "Invalid token in expression", parser->lookAhead.line,
                       &parser->current);
         }
-        parserAdvance(parser);
     }
     while (stack.topIndex > 0)
     {
         AstNode* reduced;
         AstNode* top = astStackNextOp(&stack);
         if (top->token.type == LPAR)
-        {
             reduced = reducePar(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-            astStackPush(&stack, reduced);
-        }
         else if (top->token.type == LOGICAL_NOT)
-        {
             reduced = reduceNot(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-            astStackPush(&stack, reduced);
-        }
         else
-        {
             reduced = reduceExpression(&stack);
-            if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
-            astStackPush(&stack, reduced);
-            continue;
-        }
+
+        if (!reduced) errorExit(SEM_TYPE, "Invalid expression", parser->lookAhead.line, NULL);
+        astStackPush(&stack, reduced);
     }
 
     AstNode* expression = NULL;

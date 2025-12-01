@@ -265,6 +265,8 @@ AstNode* parseElse(Parser* p);
 AstNode* parseExp(Parser* p);
 AstNode* parseWhile(Parser* p);
 
+void parseIfChain(Parser* p, SLList* list);
+
 /* ----------------------------------------------------- */
 /* Precedence                                            */
 /* ----------------------------------------------------- */

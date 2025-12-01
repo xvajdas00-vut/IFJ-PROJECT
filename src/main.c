@@ -81,8 +81,6 @@ int main(int argc, char const* argv[])
             errorExit(INTERNAL_ERROR, "Failed to create symbol table", 0, NULL);
         }
         symTableStackPush(symStack);
-
-        symTableStackPush(symStack);
         initScanner(scanner, source);
 
         // Prológ import "ifj25" for Ifj
@@ -107,7 +105,7 @@ int main(int argc, char const* argv[])
         semanticResolveCheckLater(resolveLater, parser->symStack);
         // int prefix[128] = {0};
         // printASTTree(parser->root, 0, 0, prefix);
-
+        printSymTableGrid(symStack);
         if (parser->root)
         {
             // Kódovanie do IFJcode25

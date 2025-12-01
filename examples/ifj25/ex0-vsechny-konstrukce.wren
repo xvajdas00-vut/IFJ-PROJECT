@@ -2,6 +2,7 @@ import "ifj25" for Ifj
 class Program {
     // funkce bez parametru
     static getAnswer() {
+        var xx
         return xx  // prikaz navratu z funkce
     }
 
@@ -14,12 +15,15 @@ class Program {
             arg = arg * 42  // prikaz prirazeni
             var ansStr 
             ansStr = Ifj.str(arg)  // volani vestavene funkce
+            ansStr =  unicorn()
+
             return "Odpoved je " + ansStr
         } else {  // else sekce je v zakladnim zadani povinna
             Ifj.write("Neplatny argument\n")
             return null
         }
     }
+
     // staticky getter -> vraci hodnotu
     static unicorn {
         // __a je globalni promenna. Pokud neni zatim definovana, implicitne je hodnota null.
