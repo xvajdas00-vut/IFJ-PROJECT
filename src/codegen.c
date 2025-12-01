@@ -653,28 +653,41 @@ void genIfStmt(AstNode *node, CodeGenerator *codeGen)
     emitIndent(codeGen->indent);
     emitLine("# If statement");
 
-    // 1. Vyhodnoť podmienku
+    // Vyhodnoť podmienku
     genNode(data->left, codeGen);
 
-    // 2. Ulož výsledok do LOKÁLNEJ dočasnej premennej (Oprava chyby interpreteru)
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME");
+
+    // Ulož výsledok do LOKÁLNEJ dočasnej premennej (Oprava chyby interpreteru)
     char *condRes = genTempVar(codeGen);
     emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
     emit("POPS LF@%s$%d\n", condRes, codeGen->frameDepth);
 
-    // 3. Skontroluj podmienku (false alebo nil znamená nepravda)
-    emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labelEnd, condRes, codeGen->frameDepth);
-    emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labelEnd, condRes, codeGen->frameDepth);
+    char *labelSkip = genUniqueLabel(codeGen, "if_skip");
 
-    // 4. Telo if
+    // Skontroluj podmienku (false alebo nil znamená nepravda)
+    emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labelSkip, condRes, codeGen->frameDepth);
+    emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labelSkip, condRes, codeGen->frameDepth);
+
+    emitLine("POPFRAME");
+
+    // Telo if
     codeGen->indent++;
     genNode(data->right, codeGen);
     codeGen->indent--;
 
-    // 5. Koniec
+    emit("JUMP %s\n", labelEnd);
+
+    // --- VETVA FALSE/SKIP ---
+    emit("LABEL %s\n", labelSkip);
+    emitLine("POPFRAME"); // Uvoľnenie rámca aj v prípade skoku
+
     emitLine("LABEL %s", labelEnd);
 
     free(condRes);
     free(labelEnd);
+    free(labelSkip);
 }
 
 /**
@@ -707,31 +720,42 @@ void genIfElseStmt(AstNode *node, CodeGenerator *codeGen)
 
     genNode(cond, codeGen);
 
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME");
+
     // Kontrola (nil alebo false -> skok na else)
     char *condRes = genTempVar(codeGen);
     emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
     emit("POPS LF@%s$%d\n", condRes, codeGen->frameDepth);
 
-    emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labelElse, condRes, codeGen->frameDepth);
-    emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labelElse, condRes, codeGen->frameDepth);
+    char *labelFalseJump = genUniqueLabel(codeGen, "if_fail_jump");
 
-    free(condRes);
+    emit("JUMPIFEQ %s LF@%s$%d bool@false\n", labelFalseJump, condRes, codeGen->frameDepth);
+    emit("JUMPIFEQ %s LF@%s$%d nil@nil\n", labelFalseJump, condRes, codeGen->frameDepth);
 
+    // --- TRUE VETVA ---
+    emitLine("POPFRAME");
     codeGen->indent++;
     genNode(trueBlock, codeGen);
     codeGen->indent--;
-
     emit("JUMP %s\n", labelEnd);
 
-    emit("LABEL %s\n", labelElse);
+    // --- FALSE VETVA (príprava) ---
+    emit("LABEL %s\n", labelFalseJump);
+    emitLine("POPFRAME");
+
+    // --- ELSE VETVA ---
+    emit("LABEL %s\n", labelElse); // Toto návestie tu ostalo z pôvodnej logiky, v podstate sa zlúči s labelFalseJump
     codeGen->indent++;
     genNode(falseBlock, codeGen);
     codeGen->indent--;
 
     emit("LABEL %s\n", labelEnd);
 
+    free(condRes);
     free(labelElse);
     free(labelEnd);
+    free(labelFalseJump);
 }
 
 /**
@@ -1479,6 +1503,9 @@ void genParams(AstNode *node, CodeGenerator *codeGen)
 
 void genDynamicArithmetic(TokenType op, CodeGenerator *codeGen)
 {
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME");
+
     char *b = genTempVar(codeGen);
     char *a = genTempVar(codeGen);
     char *tb = genTempVar(codeGen);
@@ -1549,12 +1576,17 @@ void genDynamicArithmetic(TokenType op, CodeGenerator *codeGen)
 
     emitLine("LABEL %s", lEnd);
 
+    emitLine("POPFRAME");
+
     free(b); free(a); free(tb); free(ta);
     free(lFloat); free(lInt); free(lEnd); free(lAOk); free(lBOk);
 }
 
 void genDynamicComparison(TokenType op, CodeGenerator *codeGen)
 {
+    emitLine("CREATEFRAME");
+    emitLine("PUSHFRAME");
+
     // Vygenerujeme dočasné premenné
     char *b = genTempVar(codeGen);
     char *a = genTempVar(codeGen);
@@ -1617,6 +1649,8 @@ void genDynamicComparison(TokenType op, CodeGenerator *codeGen)
     }
 
     emit("LABEL %s\n", lEnd);
+
+    emitLine("POPFRAME");
     
     // Uvoľnenie pamäte pre názvy
     free(b); free(a); free(tb); free(ta);
