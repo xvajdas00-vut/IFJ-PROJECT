@@ -922,11 +922,9 @@ AstNode* parseVarDec(Parser* parser)
     parserAdvance(parser);  // consume KW_VAR
 
     parserAdvance(parser);
-    if (parser->current.type != IDENTIFIER && parser->current.type != GLOBAL_IDENTIFIER)
-        errorExit(SYNTAX_ERROR, "Invalid syntax, expected id after 'var'", parser->current.line,
-                  &parser->current);
+    parserValidate(parser, IDENTIFIER, "Invalid syntax, expected id after 'var'");
 
-    int top = parser->current.type == IDENTIFIER ? parser->symStack->top : 0;
+    int top = parser->symStack->top;
 
     AstNode* leaf = astCreateNode(AST_VAR_DEC);
     tokenDeepCopy(&parser->current, &leaf->token);
@@ -1461,8 +1459,8 @@ void loadIFJBuiltins(SymTableStack* stack)
 
     // substring(s:string, i:int, j:int)
     s8->paramTypes[0] = TYPE_STRING | TYPE_UNKNOWN;
-    s8->paramTypes[1] = TYPE_INT | TYPE_UNKNOWN;
-    s8->paramTypes[2] = TYPE_INT | TYPE_UNKNOWN;
+    s8->paramTypes[1] = TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN;
+    s8->paramTypes[2] = TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN;
 
     // strcmp(s1:string, s2:string)
     s9->paramTypes[0] = TYPE_STRING | TYPE_UNKNOWN;
@@ -1470,8 +1468,8 @@ void loadIFJBuiltins(SymTableStack* stack)
 
     // ord(s: string, i: int)
     s10->paramTypes[0] = TYPE_STRING | TYPE_UNKNOWN;
-    s10->paramTypes[1] = TYPE_INT | TYPE_UNKNOWN;
+    s10->paramTypes[1] = TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN;
 
     // chr(i:int)
-    s11->paramTypes[0] = TYPE_INT | TYPE_UNKNOWN;
+    s11->paramTypes[0] = TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN;
 }
