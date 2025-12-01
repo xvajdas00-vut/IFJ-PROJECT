@@ -90,13 +90,18 @@ for src_file in "${TEST_DIR}"/*.wren; do
 	fi
 
 	# 1. COMPILE
-	compile_err_msg=$("${PROJECT_BIN}" --test-codegen "${src_file}" > "${TMP_CODE}" 2>&1)
+	compile_output=$("${PROJECT_BIN}" --test-codegen "${src_file}" 2>&1)
 	compile_exit_code=$?
-
-	if [[ ${compile_exit_code} -ne 0 ]]; then
+	
+	# Save generated code if compilation succeeded
+	if [[ ${compile_exit_code} -eq 0 ]]; then
+		echo "${compile_output}" > "${TMP_CODE}"
+	else
+		# On error, save error message and show it
+		echo "${compile_output}" > "${TMP_CODE}"
 		printf "${RED}[FAIL]${RESET} %-30s reason: ${BOLD}Compile Error${RESET} (code %s)\n" "${test_name}" "${compile_exit_code}"
-		# You can uncomment this to see *why* the compiler failed
-		# echo "${compile_err_msg}" | awk '{print "       | " $0}' >&2
+		# Show why the compiler failed
+		echo "${compile_output}" | awk '{print "       | " $0}' >&2
 		((failed++))
 		continue
 	fi
@@ -123,8 +128,8 @@ for src_file in "${TEST_DIR}"/*.wren; do
 
 	if [[ ${inter_exit_code} -ne 0 ]]; then
 		printf "${RED}[FAIL]${RESET} %-30s reason: ${BOLD}Runtime Error${RESET} (code %s)\n" "${test_name}" "${inter_exit_code}"
-		# You can uncomment this to see the interpreter's error message
-		# echo "${inter_err_msg}" | awk '{print "       | " $0}' >&2
+		# Show the interpreter's error message
+		echo "${inter_err_msg}" | awk '{print "       | " $0}' >&2
 		((failed++))
 		continue
 	fi

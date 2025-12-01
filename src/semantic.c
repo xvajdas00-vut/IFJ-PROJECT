@@ -75,16 +75,16 @@ Symbol* findSetter(SymTableStack* stack, const char* base)
 {
     Scope* global = stack->scopes[0];
 
-    // Vytvoříme očekávané jméno:   base + "$get"
+    // Vytvoříme očekávané jméno:   base + "$set"
     char expected[256];
-    snprintf(expected, sizeof(expected), "%s$get", base);
+    snprintf(expected, sizeof(expected), "%s$set", base);
 
     for (int i = 0; i < global->size; i++)
     {
         Symbol* s = global->symbols[i];
         if (!s || s == TOMBSTONE) continue;
 
-        if (s->kind == SYM_GET && strcmp(s->name, expected) == 0) return s;
+        if (s->kind == SYM_SET && strcmp(s->name, expected) == 0) return s;
     }
 
     return NULL;

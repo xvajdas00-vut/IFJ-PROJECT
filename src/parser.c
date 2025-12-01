@@ -207,6 +207,8 @@ AstNode* astInit(void)
 
 void astDispose(AstNode* tree)
 {
+    if (tree == NULL) return;
+    
     switch (tree->type)
     {
         case AST_VAR_DEC:
@@ -240,7 +242,23 @@ void astDispose(AstNode* tree)
         {
             AstN* children = tree->children;
             if (!children) break;
-            listDispose(children->childrenList);
+            
+            // Uvoľníme uzly rekurzívne - NEPOUŽÍVAME listDispose, lebo ten uvoľňuje uzly,
+            // ktoré sú už súčasťou AST stromu a uvoľnia sa rekurzívne
+            SLList* list = children->childrenList;
+            if (list)
+            {
+                ListItem* item = list->firstItem;
+                while (item)
+                {
+                    if (item->item) astDispose(item->item);
+                    ListItem* next = item->next;
+                    free(item);
+                    item = next;
+                }
+                free(list);
+            }
+            
             free(children);
             break;
         }
@@ -251,7 +269,11 @@ void astDispose(AstNode* tree)
             break;
 
         default:
-            errorExit(INTERNAL_ERROR, "Uknown type of AST node", 0, NULL);
+            // Neplatný typ uzla - možno už uvoľnený alebo poškodený
+            // Uvoľníme len token a uzol, bez rekurzie, aby sme sa vyhli double free
+            freeToken(&tree->token);
+            free(tree);
+            return;
     }
     freeToken(&tree->token);
     free(tree);

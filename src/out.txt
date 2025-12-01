@@ -1,13 +1,10 @@
 .IFJcode25
-
-# Built-in function definitions
-JUMP $$main
-
-
+JUMP $$main_entry
 
 LABEL main$0
 CREATEFRAME
 PUSHFRAME
+
 
 DEFVAR LF@a$1
 MOVE LF@a$1 nil@nil
@@ -23,10 +20,10 @@ DEFVAR LF@result$1
 MOVE LF@result$1 nil@nil
 PUSHS LF@a$1
 PUSHS LF@b$1
-DEFVAR LF@$$tmp_0
-DEFVAR LF@$$tmp_1
-DEFVAR LF@$$tmp_2
-DEFVAR LF@$$tmp_3
+DEFVAR LF@$$tmp_0$1
+DEFVAR LF@$$tmp_1$1
+DEFVAR LF@$$tmp_2$1
+DEFVAR LF@$$tmp_3$1
 POPS LF@$$tmp_0
 POPS LF@$$tmp_1
 TYPE LF@$$tmp_2 LF@$$tmp_0
@@ -57,34 +54,56 @@ ADDS
 LABEL $op_end_0
 POPS LF@result$1
 
-DEFVAR LF@$$tmp_4
+DEFVAR LF@$$tmp_4$1
 MOVE LF@$$tmp_4 LF@result$1
-DEFVAR LF@$$tmp_5
+DEFVAR LF@$$tmp_5$1
 TYPE LF@$$tmp_5 LF@$$tmp_4
 JUMPIFEQ $w_nil_7 LF@$$tmp_5 string@nil
+JUMPIFEQ $w_flt_8 LF@$$tmp_5 string@float
 WRITE LF@$$tmp_4
-JUMP $w_end_8
+JUMP $w_end_10
+LABEL $w_flt_8
+DEFVAR LF@$$tmp_6$1
+DEFVAR LF@$$tmp_7$1
+FLOAT2INT LF@$$tmp_6 LF@$$tmp_4
+INT2FLOAT LF@$$tmp_7 LF@$$tmp_6
+JUMPIFNEQ $w_prt_9 LF@$$tmp_7 LF@$$tmp_4
+WRITE LF@$$tmp_6
+JUMP $w_end_10
+LABEL $w_prt_9
+WRITE LF@$$tmp_4
+JUMP $w_end_10
 LABEL $w_nil_7
 WRITE string@null
-LABEL $w_end_8
-DEFVAR LF@$$tmp_6
-MOVE LF@$$tmp_6 string@\010
-DEFVAR LF@$$tmp_7
-TYPE LF@$$tmp_7 LF@$$tmp_6
-JUMPIFEQ $w_nil_10 LF@$$tmp_7 string@nil
-WRITE LF@$$tmp_6
-JUMP $w_end_11
-LABEL $w_nil_10
+LABEL $w_end_10
+LABEL $ifj_ok_6
+DEFVAR LF@$$tmp_8$1
+MOVE LF@$$tmp_8 string@\010
+DEFVAR LF@$$tmp_9$1
+TYPE LF@$$tmp_9 LF@$$tmp_8
+JUMPIFEQ $w_nil_12 LF@$$tmp_9 string@nil
+JUMPIFEQ $w_flt_13 LF@$$tmp_9 string@float
+WRITE LF@$$tmp_8
+JUMP $w_end_15
+LABEL $w_flt_13
+DEFVAR LF@$$tmp_10$1
+DEFVAR LF@$$tmp_11$1
+FLOAT2INT LF@$$tmp_10 LF@$$tmp_8
+INT2FLOAT LF@$$tmp_11 LF@$$tmp_10
+JUMPIFNEQ $w_prt_14 LF@$$tmp_11 LF@$$tmp_8
+WRITE LF@$$tmp_10
+JUMP $w_end_15
+LABEL $w_prt_14
+WRITE LF@$$tmp_8
+JUMP $w_end_15
+LABEL $w_nil_12
 WRITE string@null
-LABEL $w_end_11
-
-PUSHS nil@nil
-POPFRAME
+LABEL $w_end_15
+LABEL $ifj_ok_11
 RETURN
 
-LABEL $$main
-CREATEFRAME
-PUSHFRAME
+EXIT int@0
+
+LABEL $$main_entry
 CALL main$0
-POPFRAME
 EXIT int@0

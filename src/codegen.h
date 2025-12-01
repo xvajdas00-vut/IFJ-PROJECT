@@ -12,9 +12,11 @@
 #define CODEGEN_H
 
 #include "parser.h"
+#include "symtable.h"
 
 typedef struct
 {
+    SymTableStack *symStack;
     int labelCounter;    // Globální čítač pro unikátní LABELy
     int tempVarCounter;  // Čítač pro dočasné proměnné
     int indent;          // Počet odsazení
@@ -26,13 +28,13 @@ typedef struct
  * @brief Initialize CodeGenerator.
  * @param codeGen Pointer to uninitialised CodeGenerator.
  */
-void codeGeneratorInit(CodeGenerator *codeGen);
+void codeGeneratorInit(CodeGenerator *codeGen, SymTableStack *symStack);
 
 /**
  * @brief Start generating output code.
  * @param astRoot Pointer to initialised AST node representing root node of AST.
  */
-void generate(AstNode *astRoot);
+void generate(AstNode *astRoot, SymTableStack *symStack);
 
 /**
  * @brief Dispatches code generation for a given AST node.
