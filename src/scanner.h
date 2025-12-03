@@ -98,28 +98,9 @@ typedef struct
     bool lastWasEOL;
 } Scanner;
 
-/**
- * @brief Get next token from input
- * @param scanner Scanner state structure
- * @param token Pointer to token structure to fill
- * @return 0 on success, 1 on lexical error
- */
 int getNextToken(Scanner *scanner, Token *token);
-
-/**
- * @brief Check if string is a keyword and return appropriate token type
- * @param str String to check
- * @return Token type (keyword or IDENTIFIER)
- */
 TokenType identifyKeyword(const char *str);
-
-/**
- * @brief Read and validate mandatory IFJ25 prologue (import "ifj25" for Ifj)
- * @param scanner Scanner state
- * @return 0 if valid, 1 otherwise
- */
 int readPrologue(Scanner *scanner);
-
 void initScanner(Scanner *scanner, FILE *source);
 void disposeScanner(Scanner *scanner);
 int lookAhead(Scanner *scanner, Token *token);

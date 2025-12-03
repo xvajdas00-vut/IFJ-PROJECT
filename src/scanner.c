@@ -5,6 +5,7 @@
  */
 
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
 #include <stdbool.h>
@@ -107,6 +108,11 @@ void freeToken(Token *token)
 
 // ==================== KEYWORD IDENTIFICATION ====================
 
+/**
+ * @brief Checks if a given string matches a reserved keyword
+ * @param string The identifier string to check
+ * @return The corresponding keyword TokenType, or IDENTIFIER if no match found
+ */
 TokenType identifyKeyword(const char *string)
 {
     static const struct
@@ -459,9 +465,19 @@ static int readNumber(Scanner *scanner, Token *token, int firstChar)
         {
             if (isFloat)
             {
-                free(buffer);
-                return 1;  // Multiple dots
+                ungetc(character, scanner->source);
+                break;
             }
+
+            int nextChar = fgetc(scanner->source);
+            if (!isdigit(nextChar))
+            {
+                ungetc(nextChar, scanner->source);
+                ungetc(character, scanner->source);
+                break;
+            }
+            ungetc(nextChar, scanner->source);
+
             isFloat = true;
         }
         else if (character == 'e' || character == 'E')
@@ -607,6 +623,15 @@ static int skipBlockComment(Scanner *scanner)
 
 // ==================== MAIN INTERNAL TOKEN GETTER ===================
 
+/**
+ * @brief Low-level function to extract the next raw token from source
+ * @details Skips whitespace and comments. Identifies single-char tokens,
+ * operators, and delegates complex tokens (strings, numbers, IDs) 
+ * to helper functions.
+ * @param scanner Scanner state
+ * @param token Pointer to where the token data will be stored
+ * @return 0 on success, 1 on lexical error
+ */
 int getRawToken(Scanner *scanner, Token *token)
 {
     memset(token, 0, sizeof(Token));
@@ -924,6 +949,14 @@ int getRawToken(Scanner *scanner, Token *token)
 
 // ==================== PUBLIC TOKEN GETTER ===================
 
+/**
+ * @brief Main public API to get the next valid token
+ * @details Checks the lookahead buffer first. If empty, calls getRawToken.
+ * Also handles filtering of redundant EOL tokens (merges multiple newlines).
+ * @param scanner Scanner state
+ * @param token Pointer to where the token data will be stored
+ * @return 0 on success, 1 on lexical error
+ */
 int getNextToken(Scanner *scanner, Token *token)
 {
     if (scanner->isLookingAhead)
@@ -967,6 +1000,14 @@ int getNextToken(Scanner *scanner, Token *token)
     return 0;
 }
 
+/**
+ * @brief Peeks at the next token without consuming it from the parser's perspective
+ * @details Stores the token in the scanner's lookahead buffer. Subsequent calls
+ * to getNextToken will return this stored token.
+ * @param scanner Scanner state
+ * @param token Pointer where the lookahead token data will be copied
+ * @return 0 on success, 1 on lexical error
+ */
 int lookAhead(Scanner *scanner, Token *token)
 {
     if (scanner->isLookingAhead)
@@ -989,82 +1030,79 @@ int lookAhead(Scanner *scanner, Token *token)
 /**
  * @brief Reads and validates the mandatory prologue: import "ifj25" for Ifj
  * @param scanner Scanner state
- * @return 0 if valid prologue, 1 on lexical/syntax error
+ * @return 0 if valid prologue (exits program on error)
  */
 int readPrologue(Scanner *scanner)
 {
     Token token;
 
-    // Check if there are comments or free space before prologue (so basically EOLs)
+    // 0. Skip empty lines or comments before the actual prologue
     do
     {
+        // If getNextToken fails (e.g. encounters invalid char like '\'), 
+        // it is a LEXICAL ERROR (Exit Code 1)
         if (getNextToken(scanner, &token) != 0)
         {
-            return 1;
+            errorExit(LEXICAL_ERROR, "Lexical error before prologue", scanner->line, NULL);
         }
     } while (token.type == EOL);
 
-    // 1. import
+    // 1. Check for 'import' keyword
+    // If token is valid (e.g. '+') but not 'import', it is a SYNTAX ERROR (Exit Code 2)
     if (token.type != KW_IMPORT)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Prologue must start with 'import'", scanner->line, &token);
     }
     freeToken(&token);
 
-    // 2. "ifj25"
+    // 2. Check for "ifj25" string literal
     if (getNextToken(scanner, &token) != 0)
     {
-        return 1;
+        errorExit(LEXICAL_ERROR, "Lexical error in prologue", scanner->line, NULL);
     }
     if (token.type != STRING_LITERAL)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Expected string literal after import", scanner->line, &token);
     }
     if (!token.value || !token.value->stringVal || strcmp(token.value->stringVal, "ifj25") != 0)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Imported module must be \"ifj25\"", scanner->line, &token);
     }
     freeToken(&token);
 
-    // 3. for
+    // 3. Check for 'for' keyword
     if (getNextToken(scanner, &token) != 0)
     {
-        return 1;
+        errorExit(LEXICAL_ERROR, "Lexical error in prologue", scanner->line, NULL);
     }
     if (token.type != KW_FOR)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Expected 'for' after module name", scanner->line, &token);
     }
     freeToken(&token);
 
-    // 4. Ifj
+    // 4. Check for 'Ifj' keyword
     if (getNextToken(scanner, &token) != 0)
     {
-        return 1;
+        errorExit(LEXICAL_ERROR, "Lexical error in prologue", scanner->line, NULL);
     }
     if (token.type != KW_IFJ)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Expected 'Ifj' after for", scanner->line, &token);
     }
     freeToken(&token);
 
-    // 5. EOL or EOF (prologue must end with newline)
+    // 5. Check for End of Line (prologue must be on its own line)
     if (getNextToken(scanner, &token) != 0)
     {
-        return 1;
+        errorExit(LEXICAL_ERROR, "Lexical error in prologue", scanner->line, NULL);
     }
     if (token.type != EOL && token.type != EOF_TOKEN)
     {
-        freeToken(&token);
-        return 1;
+        errorExit(SYNTAX_ERROR, "Prologue must end with newline", scanner->line, &token);
     }
     freeToken(&token);
 
     scanner->prologueRead = true;
-    return 0;
+    return 0; // Success
 }
