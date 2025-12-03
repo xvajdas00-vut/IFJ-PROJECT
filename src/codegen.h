@@ -19,7 +19,6 @@ typedef struct
     SymTableStack *symStack;
     int labelCounter;    // Globální čítač pro unikátní LABELy
     int tempVarCounter;  // Čítač pro dočasné proměnné
-    int indent;          // Počet odsazení
     bool inFunction;     // Jestli právě generujeme funkci
     int frameDepth;      // 0 = global, 1 = first PUSHFRAME, …
 } CodeGenerator;

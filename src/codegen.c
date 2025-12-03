@@ -28,7 +28,6 @@ void codeGeneratorInit(CodeGenerator *codeGen, SymTableStack *symStack)
     codeGen->inFunction = false;
     codeGen->labelCounter = 0;
     codeGen->tempVarCounter = 0;
-    codeGen->indent = 0;
 }
 
 /**
@@ -85,9 +84,6 @@ char *genTempVar(CodeGenerator *gen)
  */
 void generate(AstNode *astRoot, SymTableStack *symStack)
 {
-    // int prefix[128] = {0};
-    // printASTTree(astRoot, 0, 0, prefix);
-
     CodeGenerator codeGen;
     codeGeneratorInit(&codeGen, symStack);
 
@@ -179,9 +175,7 @@ void genNode(AstNode *node, CodeGenerator *codeGen)
             genType(node);
             break;
 
-        case AST_EXPRESSION:  // Poznámka: Nevím proč se AST_OPERATOR změnil na AST_EXPRESSION,
-                              // uvidím co tahle změna rozbije
-            // genNodeChildren(node, codeGen);
+        case AST_EXPRESSION:
             genOperator(node, codeGen);
 
         default:
@@ -274,10 +268,7 @@ void genBlock(AstNode *node, CodeGenerator *codeGen)
  */
 void genVarDec(AstNode *node, CodeGenerator *codeGen)
 {
-    // AST_VAR_DEC nikdy nebude mít děti, je to list (myslim)
-    // Podle tokenu zjiti, v jakém scopu se vytváří variable?
-    // Podle dat tokenu zjisti jeho název
-    // Symtable check?
+    // AST_VAR_DEC nikdy nebude mít děti, je to list
 
     if (node == NULL) return;
 
@@ -331,23 +322,13 @@ void genVarAssign(AstNode *node, CodeGenerator *codeGen)
  */
 void genFunDec(AstNode *node, CodeGenerator *codeGen)
 {
-    // Získán z symtable
-    // long funParamCount = 0;
-    /*if (((AstBin *)node->children)->left->type == AST_PARAMS)
-        funParamCount = ((AstN *)((AstBin *)node->children)->left->data)->stmtList->count;*/
-
-    // Vstupní parametry předány na stacku
-    // Return bude vracet na stacku taky
     // Verze s předáváním parametrů na zásobníku
-    // Konvence volání cdecl
-    //      Na zásobník předává zprava doleva
-    //      Uklízí volající
-    // TODO: Pokud funkce je main bez params, tak negenerovat návěští, je to hlavní funkce
+    // Konvence volání
+    //      Na zásobník předává zleva doprava
+    //      Návratová hodnota na zásobníku
     codeGen->frameDepth += 1;
     codeGen->inFunction = true;
-    codeGen->indent += 1;
 
-    // TODO: počet parametrů ze symtable
     int paramCount = 0;
     AstBin *nodeChildren = (AstBin *)node->children;
 
@@ -373,12 +354,8 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
 
     genNodeChildren(node, codeGen);
 
-    // emitLine("\nPUSHS nil@nil");
-    // emitLine("POPFRAME");
-    // emitLine("RETURN\n");
-
     //  Pokud funkce nemá return, tak vygeneruj jen RETURN
-    //  Funkce má return, vygeneruje jej až se dostane k jehi node
+    //  Funkce má return, vygeneruje jej až se dostane k jeji node
     if (codeGen->inFunction)
     {
         emitLine("PUSHS nil@nil");
@@ -386,7 +363,6 @@ void genFunDec(AstNode *node, CodeGenerator *codeGen)
         emitLine("RETURN\n");
         codeGen->inFunction = false;
         codeGen->frameDepth -= 1;
-        codeGen->indent -= 1;
     }
 
     // Generování funkce main končí ukončením s návratovou hodnotou 0 (neověřená informace)
@@ -554,12 +530,10 @@ void genIdentifier(AstNode *node, CodeGenerator *codeGen)
  */
 void genFunSet(AstNode *node, CodeGenerator *codeGen)
 {
-    // not done
     if (node == NULL) return;
 
     codeGen->frameDepth += 1;
     codeGen->inFunction = true;
-    codeGen->indent += 1;
 
     // Setter má formát: static name =(param) { ... }
     // Generujeme label s príponou "_set"
@@ -576,7 +550,6 @@ void genFunSet(AstNode *node, CodeGenerator *codeGen)
 
     codeGen->inFunction = false;
     codeGen->frameDepth -= 1;
-    codeGen->indent -= 1;
 }
 /**
  * @brief Generates code for a function getter node (AST_FUN_GET).
@@ -584,12 +557,10 @@ void genFunSet(AstNode *node, CodeGenerator *codeGen)
  */
 void genFunGet(AstNode *node, CodeGenerator *codeGen)
 {
-    // not done
     if (node == NULL) return;
 
     codeGen->frameDepth += 1;
     codeGen->inFunction = true;
-    codeGen->indent += 1;
 
     // Getter má formát: static name { ... }
     // Generujeme label s príponou "_get"
@@ -606,7 +577,6 @@ void genFunGet(AstNode *node, CodeGenerator *codeGen)
 
     codeGen->inFunction = false;
     codeGen->frameDepth -= 1;
-    codeGen->indent -= 1;
 }
 
 /**
@@ -655,7 +625,6 @@ void genIfStmt(AstNode *node, CodeGenerator *codeGen)
 
     char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
-    emitIndent(codeGen->indent);
     emitLine("# If statement");
 
     // Vyhodnoť podmienku
@@ -678,9 +647,7 @@ void genIfStmt(AstNode *node, CodeGenerator *codeGen)
     emitLine("POPFRAME");
 
     // Telo if
-    codeGen->indent++;
     genNode(data->right, codeGen);
-    codeGen->indent--;
 
     emit("JUMP %s\n", labelEnd);
 
@@ -721,8 +688,6 @@ void genIfElseStmt(AstNode *node, CodeGenerator *codeGen)
     char *labelElse = genUniqueLabel(codeGen, "if_else");
     char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
-    emitIndent(codeGen->indent);
-
     genNode(cond, codeGen);
 
     emitLine("CREATEFRAME");
@@ -740,9 +705,7 @@ void genIfElseStmt(AstNode *node, CodeGenerator *codeGen)
 
     // --- TRUE VETVA ---
     emitLine("POPFRAME");
-    codeGen->indent++;
     genNode(trueBlock, codeGen);
-    codeGen->indent--;
     emit("JUMP %s\n", labelEnd);
 
     // --- FALSE VETVA (príprava) ---
@@ -752,9 +715,7 @@ void genIfElseStmt(AstNode *node, CodeGenerator *codeGen)
     // --- ELSE VETVA ---
     emit("LABEL %s\n", labelElse);  // Toto návestie tu ostalo z pôvodnej logiky, v podstate sa
                                     // zlúči s labelFalseJump
-    codeGen->indent++;
     genNode(falseBlock, codeGen);
-    codeGen->indent--;
 
     emit("LABEL %s\n", labelEnd);
 
@@ -794,7 +755,6 @@ void genWhileStmt(AstNode *node, CodeGenerator *codeGen)
     // Potřeba definovat tempVar před vstupem do funkce, aby nedošlo ke znovudeklaraci
     char *condRes = genTempVar(codeGen);
     emit("DEFVAR LF@%s$%d\n", condRes, codeGen->frameDepth);
-    emitIndent(codeGen->indent);
     emitLine("# While loop");
 
     // 1. Label začiatku cyklu
@@ -813,9 +773,7 @@ void genWhileStmt(AstNode *node, CodeGenerator *codeGen)
     free(condRes);
 
     // 4. Telo cyklu
-    codeGen->indent++;
     genNode(body, codeGen);
-    codeGen->indent--;
 
     // 5. Skok na začiatok
     emit("JUMP %s\n", labelStart);
@@ -894,15 +852,11 @@ char *escapeString(const char *src)
 }
 
 /**
- * @brief Generates code for an IFJ built-in function node (AST_IFJ).
- * @param node Pointer to the AST node representing an IFJ built-in function (e.g., Ifj.write).
- */
-/* genIfj: generate built-in Ifj.* functions with runtime checks (exit 25 on bad type)
+ * @brief Generate built-in Ifj.* functions with runtime checks (exit 25 on bad type)
+ * @param node AST_IFJ node, node->token.value->stringVal contains function name (e.g. "write").
+ * @param codeGen code generator state (used for frameDepth, temp counters)
  *
- * node: AST_IFJ node, node->token.value->stringVal contains function name (e.g. "write")
  * node->children->right should be FUN_CALL whose right child is AST_PARAMS (list)
- *
- * codeGen: code generator state (used for frameDepth, temp counters)
  */
 void genIfj(AstNode *node, CodeGenerator *codeGen)
 {
@@ -939,18 +893,18 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
             AstNode *p = it->item;
             char *tmp = genTempVar(codeGen);
             // DEFVAR LF@tmp$depth
-            emit("DEFVAR LF@%s$%d\n", tmp, codeGen->frameDepth);
+            emitLine("DEFVAR LF@%s$%d", tmp, codeGen->frameDepth);
 
             // Move value into temporary:
             if (p->type == AST_IDENTIFIER)
             {
                 // identifier might be GF or LF
                 if (p->token.type == GLOBAL_IDENTIFIER)
-                    emit("MOVE LF@%s$%d GF@%s\n", tmp, codeGen->frameDepth,
-                         p->token.value->stringVal);
+                    emitLine("MOVE LF@%s$%d GF@%s", tmp, codeGen->frameDepth,
+                             p->token.value->stringVal);
                 else
-                    emit("MOVE LF@%s$%d LF@%s$%d\n", tmp, codeGen->frameDepth,
-                         p->token.value->stringVal, codeGen->frameDepth);
+                    emitLine("MOVE LF@%s$%d LF@%s$%d", tmp, codeGen->frameDepth,
+                             p->token.value->stringVal, codeGen->frameDepth);
             }
             else if (p->type == AST_LITERAL)
             {
@@ -958,29 +912,29 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
                 switch (p->token.type)
                 {
                     case INT_LITERAL:
-                        emit("MOVE LF@%s$%d int@%lld\n", tmp, codeGen->frameDepth,
-                             p->token.value->intVal);
+                        emitLine("MOVE LF@%s$%d int@%lld", tmp, codeGen->frameDepth,
+                                 p->token.value->intVal);
                         break;
                     case FLOAT_LITERAL:
-                        emit("MOVE LF@%s$%d float@%a\n", tmp, codeGen->frameDepth,
-                             p->token.value->floatVal);
+                        emitLine("MOVE LF@%s$%d float@%a", tmp, codeGen->frameDepth,
+                                 p->token.value->floatVal);
                         break;
                     case STRING_LITERAL:
                     case MULTILINE_STRING_LITERAL:
                     {
                         char *esc = escapeString(p->token.value->stringVal);
-                        emit("MOVE LF@%s$%d string@%s\n", tmp, codeGen->frameDepth, esc);
+                        emitLine("MOVE LF@%s$%d string@%s", tmp, codeGen->frameDepth, esc);
                         free(esc);
                         break;
                     }
                     case KW_VAL_TRUE:
-                        emit("MOVE LF@%s$%d bool@true\n", tmp, codeGen->frameDepth);
+                        emitLine("MOVE LF@%s$%d bool@true", tmp, codeGen->frameDepth);
                         break;
                     case KW_VAL_FALSE:
-                        emit("MOVE LF@%s$%d bool@false\n", tmp, codeGen->frameDepth);
+                        emitLine("MOVE LF@%s$%d bool@false", tmp, codeGen->frameDepth);
                         break;
                     case KW_VAL_NULL:
-                        emit("MOVE LF@%s$%d nil@nil\n", tmp, codeGen->frameDepth);
+                        emitLine("MOVE LF@%s$%d nil@nil", tmp, codeGen->frameDepth);
                         break;
                     default:
                         errorExit(INTERNAL_ERROR, "Unknown literal in IFJ call", 0, NULL);
@@ -992,7 +946,7 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
                 // tmp Generate expression onto stack
                 genNode(p, codeGen);
                 // After genNode we assume value on data stack -> POPS into tmp
-                emit("POPS LF@%s$%d\n", tmp, codeGen->frameDepth);
+                emitLine("POPS LF@%s$%d", tmp, codeGen->frameDepth);
             }
 
             tmpNames[idx++] = tmp;
@@ -1000,44 +954,42 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         }
     }
 
-    /* Helper labels for error handling */
+    // Helper labels for error handling
     char *errLabel = genUniqueLabel(codeGen, "ifj_err");
     char *endLabel = genUniqueLabel(codeGen, "ifj_ok");
 
-    /* A little helper to check type of LF@tmp and jump to err if mismatch
-     * expects wantedType as literal string (e.g. "int", "float", "string", "bool", "nil")
-     */
+    // Helper to check type of LF@tmp and jump to err if mismatch
+    // wantedType -> literal string ("int", "float", "string", "bool", "nil")
 
-    /* Implement builtins */
+    // Implement builtins
     if (strcmp(fname, "write") == 0)
     {
         if (paramCount != 1) errorExit(SYNTAX_ERROR, "Ifj.write expects 1 parameter", 0, NULL);
 
         // simply WRITE tmp0
-        emit("WRITE LF@%s$%d\n", tmpNames[0], codeGen->frameDepth);
-        emit("PUSHS nil@nil\n");
-
-        // write returns null -> nothing to push, but for expression contexts we may push nil
-        // We'll leave it as statement-like: do not push anything.
+        emitLine("WRITE LF@%s$%d", tmpNames[0], codeGen->frameDepth);
+        // write returns null
+        emitLine("PUSHS nil@nil");
     }
     else if (strcmp(fname, "read_str") == 0)
     {
         if (paramCount != 0) errorExit(SYNTAX_ERROR, "Ifj.read_str expects 0 parameters", 0, NULL);
         // read_str -> READ <var> string
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
-        emit("READ LF@%s$%d string\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
+        emitLine("READ LF@%s$%d string", res, codeGen->frameDepth);
         // push result to stack (return value)
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
         free(res);
     }
     else if (strcmp(fname, "read_num") == 0)
     {
         if (paramCount != 0) errorExit(SYNTAX_ERROR, "Ifj.read_num expects 0 parameters", 0, NULL);
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
-        emit("READ LF@%s$%d float\n", res, codeGen->frameDepth);  // read_num returns float or null
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
+        emitLine("READ LF@%s$%d float", res,
+                 codeGen->frameDepth);  // read_num returns float or null
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
         free(res);
     }
     else if (strcmp(fname, "floor") == 0)
@@ -1046,32 +998,32 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         // Accept int or float. If int -> return int (same), if float -> FLOAT2INT
         char *in = tmpNames[0];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        ememitLineit("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // TYPE check: if int -> MOVE result; if float -> FLOAT2INT; else EXIT 25
         char *typeTmp = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", typeTmp, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", typeTmp, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
         // compare to "int"
         char *labelIsInt = genUniqueLabel(codeGen, "is_int");
         char *labelIsFloat = genUniqueLabel(codeGen, "is_float");
         char *labelDone = genUniqueLabel(codeGen, "floor_done");
 
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", labelIsInt, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@float\n", labelIsFloat, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", labelIsInt, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@float", labelIsFloat, typeTmp, codeGen->frameDepth);
         // not int or float -> exit 25
-        emit("EXIT int@25\n");
+        emitLine("EXIT int@25");
 
-        emit("LABEL %s\n", labelIsInt);
-        emit("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", labelDone);
+        emitLine("LABEL %s", labelIsInt);
+        emitLine("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("JUMP %s", labelDone);
 
-        emit("LABEL %s\n", labelIsFloat);
-        emit("FLOAT2INT LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("LABEL %s", labelIsFloat);
+        emitLine("FLOAT2INT LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, in, codeGen->frameDepth);
 
-        emit("LABEL %s\n", labelDone);
+        emitLine("LABEL %s", labelDone);
         // push result
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(typeTmp);
         free(res);
@@ -1081,13 +1033,13 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         if (paramCount != 1) errorExit(SYNTAX_ERROR, "Ifj.str expects 1 parameter", 0, NULL);
         char *in = tmpNames[0];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // detect type and convert accordingly: string -> MOVE, int->INT2STR, float->FLOAT2STR,
         // bool->MOVE true/false to string, nil->string@null
         char *typeTmp = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", typeTmp, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", typeTmp, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
 
         char *labelStrDone = genUniqueLabel(codeGen, "str_done");
         char *labelIsStr = genUniqueLabel(codeGen, "is_str");
@@ -1096,49 +1048,47 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *labelIsBool = genUniqueLabel(codeGen, "is_bool");
         char *labelIsNil = genUniqueLabel(codeGen, "is_nil");
 
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", labelIsStr, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", labelIsInt, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@float\n", labelIsFloat, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@bool\n", labelIsBool, typeTmp, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@nil\n", labelIsNil, typeTmp, codeGen->frameDepth);
-        // default -> use TYPE result as fallback to string via WRITE? For now -> convert to string
-        // via MOVE string@""
-        emit("MOVE LF@%s$%d string@UNKNOWN\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", labelIsStr, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", labelIsInt, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@float", labelIsFloat, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@bool", labelIsBool, typeTmp, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@nil", labelIsNil, typeTmp, codeGen->frameDepth);
+        // default
+        emitLine("MOVE LF@%s$%d string@UNKNOWN", res, codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
 
-        emit("LABEL %s\n", labelIsStr);
-        emit("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
+        emitLine("LABEL %s", labelIsStr);
+        emitLine("MOVE LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
 
-        emit("LABEL %s\n", labelIsInt);
-        emit("INT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
+        emitLine("LABEL %s", labelIsInt);
+        emitLine("INT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
 
-        emit("LABEL %s\n", labelIsFloat);
-        emit("FLOAT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
+        emitLine("LABEL %s", labelIsFloat);
+        emitLine("FLOAT2STR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in,
+                 codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
 
-        emit("LABEL %s\n", labelIsBool);
+        emitLine("LABEL %s", labelIsBool);
         // bool -> "true"/"false"
-        // create tmp bool check? Use TYPE already known; need value - we test content:
+        // create tmp bool check
         char *boolLabel = genUniqueLabel(codeGen, "bool_true");
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", boolLabel, in,
-             codeGen->frameDepth);  // this is invalid: JUMPIFEQ compares symbs, not var to literal?
-                                    // but supported
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", boolLabel, in, codeGen->frameDepth);
         // fallback false
-        emit("MOVE LF@%s$%d string@false\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
-        emit("LABEL %s\n", boolLabel);
-        emit("MOVE LF@%s$%d string@true\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", labelStrDone);
+        emitLine("MOVE LF@%s$%d string@false", res, codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
+        emitLine("LABEL %s", boolLabel);
+        emitLine("MOVE LF@%s$%d string@true", res, codeGen->frameDepth);
+        emitLine("JUMP %s", labelStrDone);
 
-        emit("LABEL %s\n", labelIsNil);
-        emit("MOVE LF@%s$%d string@null\n", res, codeGen->frameDepth);
+        emitLine("LABEL %s", labelIsNil);
+        emitLine("MOVE LF@%s$%d string@null", res, codeGen->frameDepth);
 
-        emit("LABEL %s\n", labelStrDone);
+        emitLine("LABEL %s", labelStrDone);
 
         // push result
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(typeTmp);
         free(res);
@@ -1148,19 +1098,19 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         if (paramCount != 1) errorExit(SYNTAX_ERROR, "Ifj.length expects 1 parameter", 0, NULL);
         char *in = tmpNames[0];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // require string type
         char *typeTmp = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", typeTmp, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", typeTmp, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", typeTmp, codeGen->frameDepth, in, codeGen->frameDepth);
         // if not string -> EXIT 25
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, typeTmp, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", endLabel, typeTmp, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
-        emit("STRLEN LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, in, codeGen->frameDepth);
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("STRLEN LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, in, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(typeTmp);
         free(res);
@@ -1171,22 +1121,22 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *a = tmpNames[0];
         char *b = tmpNames[1];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // require strings
         char *t1 = genTempVar(codeGen);
         char *t2 = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", t1, codeGen->frameDepth);
-        emit("DEFVAR LF@%s$%d\n", t2, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", t1, codeGen->frameDepth, a, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", t2, codeGen->frameDepth, b, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", t1, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", t2, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", t1, codeGen->frameDepth, a, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", t2, codeGen->frameDepth, b, codeGen->frameDepth);
         // if not strings exit 25
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, t1, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, t2, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", endLabel, t1, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", endLabel, t2, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         // Use built-in comparison: strcmp-like can be emulated with LT/GT/EQ
         // We'll compute: if a < b -> -1, if a == b -> 0, else 1
@@ -1194,25 +1144,25 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *labelEq = genUniqueLabel(codeGen, "strcmp_eq");
         char *labelDone = genUniqueLabel(codeGen, "strcmp_done");
 
-        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, a, codeGen->frameDepth, b,
-             codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, a, codeGen->frameDepth,
+                 b, codeGen->frameDepth);
         // res now boolean; we need to branch
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", labelLt, res, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", labelLt, res, codeGen->frameDepth);
         // check equality
-        emit("EQ LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, a, codeGen->frameDepth, b,
-             codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", labelEq, res, codeGen->frameDepth);
+        emitLine("EQ LF@%s$%d LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, a, codeGen->frameDepth,
+                 b, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", labelEq, res, codeGen->frameDepth);
         // else greater
-        emit("MOVE LF@%s$%d int@1\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", labelDone);
-        emit("LABEL %s\n", labelLt);
-        emit("MOVE LF@%s$%d int@-1\n", res, codeGen->frameDepth);
-        emit("JUMP %s\n", labelDone);
-        emit("LABEL %s\n", labelEq);
-        emit("MOVE LF@%s$%d int@0\n", res, codeGen->frameDepth);
-        emit("LABEL %s\n", labelDone);
+        emitLine("MOVE LF@%s$%d int@1", res, codeGen->frameDepth);
+        emitLine("JUMP %s", labelDone);
+        emitLine("LABEL %s", labelLt);
+        emitLine("MOVE LF@%s$%d int@-1", res, codeGen->frameDepth);
+        emitLine("JUMP %s", labelDone);
+        emitLine("LABEL %s", labelEq);
+        emitLine("MOVE LF@%s$%d int@0", res, codeGen->frameDepth);
+        emitLine("LABEL %s", labelDone);
 
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(t1);
         free(t2);
@@ -1224,53 +1174,53 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *s = tmpNames[0];
         char *i = tmpNames[1];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // Type checks: s string, i int
         char *tt = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tt, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, s, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, tt, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("DEFVAR LF@%s$%d", tt, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, s, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", endLabel, tt, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         char *tt2 = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tt2, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt2, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", endLabel, tt2, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("DEFVAR LF@%s$%d", tt2, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt2, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", endLabel, tt2, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         char *len = genTempVar(codeGen);
         char *cmpRes = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", len, codeGen->frameDepth);
-        emit("DEFVAR LF@%s$%d\n", cmpRes, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", len, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", cmpRes, codeGen->frameDepth);
 
-        emit("STRLEN LF@%s$%d LF@%s$%d\n", len, codeGen->frameDepth, s, codeGen->frameDepth);
+        emitLine("STRLEN LF@%s$%d LF@%s$%d", len, codeGen->frameDepth, s, codeGen->frameDepth);
 
         char *retZero = genUniqueLabel(codeGen, "ord_zero");
         char *doOrd = genUniqueLabel(codeGen, "ord_do");
 
         // i < 0
-        emit("LT LF@%s$%d LF@%s$%d int@0\n", cmpRes, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", retZero, cmpRes, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d int@0", cmpRes, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", retZero, cmpRes, codeGen->frameDepth);
 
         // i >= len (t.j. ak NOT i < len)
-        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", cmpRes, codeGen->frameDepth, i, codeGen->frameDepth,
-             len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", retZero, cmpRes, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d LF@%s$%d", cmpRes, codeGen->frameDepth, i,
+                 codeGen->frameDepth, len, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@false", retZero, cmpRes, codeGen->frameDepth);
 
         // OK
-        emit("STRI2INT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, s,
-             codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMP %s\n", doOrd);
+        emitLine("STRI2INT LF@%s$%d LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, s,
+                 codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMP %s", doOrd);
 
         // Out of bounds
-        emit("LABEL %s\n", retZero);
-        emit("MOVE LF@%s$%d int@0\n", res, codeGen->frameDepth);
+        emitLine("LABEL %s", retZero);
+        emitLine("MOVE LF@%s$%d int@0", res, codeGen->frameDepth);
 
-        emit("LABEL %s\n", doOrd);
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("LABEL %s", doOrd);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(res);
         free(tt);
@@ -1285,19 +1235,19 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         if (paramCount != 1) errorExit(SYNTAX_ERROR, "Ifj.chr expects 1 parameter", 0, NULL);
         char *i = tmpNames[0];
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
 
         // check int
         char *tt = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tt, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", endLabel, tt, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("DEFVAR LF@%s$%d", tt, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", endLabel, tt, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         // INT2CHAR var symb
-        emit("INT2CHAR LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("INT2CHAR LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         free(res);
         free(tt);
@@ -1315,98 +1265,97 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         char *j = tmpNames[2];
         char *tt = genTempVar(codeGen);
 
-        emit("DEFVAR LF@%s$%d\n", tt, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", tt, codeGen->frameDepth);
 
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, s, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@string\n", endLabel, tt, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, s, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@string", endLabel, tt, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         char *tt2 = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tt2, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt2, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", endLabel, tt2, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("DEFVAR LF@%s$%d", tt2, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt2, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", endLabel, tt2, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         char *tt3 = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tt3, codeGen->frameDepth);
-        emit("TYPE LF@%s$%d LF@%s$%d\n", tt3, codeGen->frameDepth, j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d string@int\n", endLabel, tt3, codeGen->frameDepth);
-        emit("EXIT int@25\n");
-        emit("LABEL %s\n", endLabel);
+        emitLine("DEFVAR LF@%s$%d", tt3, codeGen->frameDepth);
+        emitLine("TYPE LF@%s$%d LF@%s$%d", tt3, codeGen->frameDepth, j, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d string@int", endLabel, tt3, codeGen->frameDepth);
+        emitLine("EXIT int@25");
+        emitLine("LABEL %s", endLabel);
 
         // Range checks: i<0 or j<0 or i>j or i >= length(s) or j > length(s) => return nil
         // Compute len
         char *len = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", len, codeGen->frameDepth);
-        emit("STRLEN LF@%s$%d LF@%s$%d\n", len, codeGen->frameDepth, s, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", len, codeGen->frameDepth);
+        emitLine("STRLEN LF@%s$%d LF@%s$%d", len, codeGen->frameDepth, s, codeGen->frameDepth);
 
-        // We'll check conditions using simple comparisons, if any true -> push nil
+        // Check conditions using simple comparisons, if any true -> push nil
         char *okLabel = genUniqueLabel(codeGen, "substr_ok");
         char *returnNil = genUniqueLabel(codeGen, "substr_nil");
 
         // if i < 0 -> nil
-        emit("LT LF@%s$%d LF@%s$%d int@0\n", tt, codeGen->frameDepth, i, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d int@0", tt, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", returnNil, tt, codeGen->frameDepth);
         // if j < 0 -> nil
-        emit("LT LF@%s$%d LF@%s$%d int@0\n", tt, codeGen->frameDepth, j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d int@0", tt, codeGen->frameDepth, j, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", returnNil, tt, codeGen->frameDepth);
         // if i > j -> nil
-        emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth, j,
-             codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
+        emitLine("GT LF@%s$%d LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, i, codeGen->frameDepth,
+                 j, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", returnNil, tt, codeGen->frameDepth);
         // if i >= len -> nil
-        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, i, codeGen->frameDepth,
-             len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", returnNil, tt, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, i, codeGen->frameDepth,
+                 len, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@false", returnNil, tt, codeGen->frameDepth);
         // if j > len -> nil
-        emit("GT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, j, codeGen->frameDepth,
-             len, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@true\n", returnNil, tt, codeGen->frameDepth);
+        emitLine("GT LF@%s$%d LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, j, codeGen->frameDepth,
+                 len, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@true", returnNil, tt, codeGen->frameDepth);
 
-        // If all good -> simplistic approach: build substring by iterating from i to j-1 and
-        // concatenating GETCHAR results. For performance/space I'll produce a simple loop that
-        // concatenates chars.
+        // If all good -> build substring by iterating from i to j-1 and
+        // concatenating GETCHAR results.
         char *res = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", res, codeGen->frameDepth);
-        emit("MOVE LF@%s$%d string@\n", res, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", res, codeGen->frameDepth);
+        emitLine("MOVE LF@%s$%d string@", res, codeGen->frameDepth);
 
         char *idx = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", idx, codeGen->frameDepth);
-        emit("MOVE LF@%s$%d LF@%s$%d\n", idx, codeGen->frameDepth, i, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", idx, codeGen->frameDepth);
+        emitLine("MOVE LF@%s$%d LF@%s$%d", idx, codeGen->frameDepth, i, codeGen->frameDepth);
 
         char *loopLabel = genUniqueLabel(codeGen, "substr_loop");
         char *endLabel = genUniqueLabel(codeGen, "substr_end");
 
-        emit("LABEL %s\n", loopLabel);
+        emitLine("LABEL %s", loopLabel);
         // if idx >= j -> jump end
-        emit("LT LF@%s$%d LF@%s$%d LF@%s$%d\n", tt, codeGen->frameDepth, idx, codeGen->frameDepth,
-             j, codeGen->frameDepth);
-        emit("JUMPIFEQ %s LF@%s$%d bool@false\n", endLabel, tt, codeGen->frameDepth);
+        emitLine("LT LF@%s$%d LF@%s$%d LF@%s$%d", tt, codeGen->frameDepth, idx, codeGen->frameDepth,
+                 j, codeGen->frameDepth);
+        emitLine("JUMPIFEQ %s LF@%s$%d bool@false", endLabel, tt, codeGen->frameDepth);
 
         // GETCHAR tmpchar = GETCHAR(s, idx)
         char *tmpchar = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", tmpchar, codeGen->frameDepth);
-        emit("GETCHAR LF@%s$%d LF@%s$%d LF@%s$%d\n", tmpchar, codeGen->frameDepth, s,
-             codeGen->frameDepth, idx, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", tmpchar, codeGen->frameDepth);
+        emitLine("GETCHAR LF@%s$%d LF@%s$%d LF@%s$%d", tmpchar, codeGen->frameDepth, s,
+                 codeGen->frameDepth, idx, codeGen->frameDepth);
         // CONCAT res = res + tmpchar
-        emit("CONCAT LF@%s$%d LF@%s$%d LF@%s$%d\n", res, codeGen->frameDepth, res,
-             codeGen->frameDepth, tmpchar, codeGen->frameDepth);
+        emitLine("CONCAT LF@%s$%d LF@%s$%d LF@%s$%d", res, codeGen->frameDepth, res,
+                 codeGen->frameDepth, tmpchar, codeGen->frameDepth);
 
         // idx = idx + 1
         char *one = genTempVar(codeGen);
-        emit("DEFVAR LF@%s$%d\n", one, codeGen->frameDepth);
-        emit("MOVE LF@%s$%d int@1\n", one, codeGen->frameDepth);
-        emit("ADD LF@%s$%d LF@%s$%d LF@%s$%d\n", idx, codeGen->frameDepth, idx, codeGen->frameDepth,
-             one, codeGen->frameDepth);
+        emitLine("DEFVAR LF@%s$%d", one, codeGen->frameDepth);
+        emitLine("MOVE LF@%s$%d int@1", one, codeGen->frameDepth);
+        emitLine("ADD LF@%s$%d LF@%s$%d LF@%s$%d", idx, codeGen->frameDepth, idx,
+                 codeGen->frameDepth, one, codeGen->frameDepth);
 
         // jump back
-        emit("JUMP %s\n", loopLabel);
+        emitLine("JUMP %s", loopLabel);
 
-        emit("LABEL %s\n", endLabel);
+        emitLine("LABEL %s", endLabel);
         // push result
-        emit("PUSHS LF@%s$%d\n", res, codeGen->frameDepth);
+        emitLine("PUSHS LF@%s$%d", res, codeGen->frameDepth);
 
         // cleanup tmp names (free)
         free(len);
@@ -1421,7 +1370,6 @@ void genIfj(AstNode *node, CodeGenerator *codeGen)
         free(tt);
         free(tt2);
         free(tt3);
-        // note: this is basic but works
     }
     else
     {
@@ -1478,12 +1426,10 @@ void genParams(AstNode *node, CodeGenerator *codeGen)
         genParamsBackwards(nodeList, codeGen);
         emitLine("");
     }
-    else  // Poznámka: Proč jsou všechny děti AST_PARAMS automaticky AST_IDENTIFIER, když paremetrem
-          // může být i literál?
+    else
     {
         while (currentItem != NULL)
         {
-            // emit("PUSHS ");
             switch (currentItem->item->token.type)
             {
                 case IDENTIFIER:
@@ -1948,7 +1894,6 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
                         char *labelElse = genUniqueLabel(codeGen, "if_else");
                         char *labelEnd = genUniqueLabel(codeGen, "if_end");
 
-                        emitIndent(codeGen->indent);
                         emitLine("# If-Else statement (merged)");
 
                         // 1. Podmienka
@@ -1965,16 +1910,12 @@ void genNodeChildren(AstNode *node, CodeGenerator *codeGen)
                         free(condRes);
 
                         // 2. True vetva
-                        codeGen->indent++;
                         genNode(trueBlock, codeGen);
-                        codeGen->indent--;
                         emit("JUMP %s\n", labelEnd);
 
                         // 3. Else vetva
                         emit("LABEL %s\n", labelElse);
-                        codeGen->indent++;
                         genNode(falseBlock, codeGen);
-                        codeGen->indent--;
 
                         emit("LABEL %s\n", labelEnd);
 
