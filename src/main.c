@@ -103,9 +103,10 @@ int main(int argc, char const* argv[])
         }
         loadIFJBuiltins(symStack);
         parseProgram(parser);
+        AstNode* temp = astCreateNode(AST_BLOCK);
+        ((AstN*)temp->children)->childrenList = resolveLater;
+        symTableStackPush(symStack);
         semanticResolveCheckLater(resolveLater, parser->symStack);
-        int prefix[128] = {0};
-        printASTTree(parser->root, 0, 0, prefix);
 
         checkFunDec(symStack->scopes[0]);
 
@@ -191,7 +192,7 @@ int main(int argc, char const* argv[])
                     errorExit(LEXICAL_ERROR, "Lexical error", errorLine, NULL);
                 }
 
-                printToken(token);
+                // printToken(token);
 
                 if (token->type == EOF_TOKEN) break;
 
@@ -240,12 +241,12 @@ int main(int argc, char const* argv[])
                 errorExit(INTERNAL_ERROR, "Failed to init parser", 0, NULL);
             }
 
-            int prefix[128] = {0};
+            // int prefix[128] = {0};
             parseProgram(parser);
 
             if (parser->root)
             {
-                printASTTree(parser->root, 0, 0, prefix);
+                // printASTTree(parser->root, 0, 0, prefix);
                 astDispose(parser->root);
                 parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
             }

@@ -161,15 +161,6 @@ int getHash(char *str, int size);
 int scopeAddSymbol(Scope *scope, Symbol *sym);
 
 /**
- * @brief Delete and Unallocate given symbol
- *
- * @param scope Scope
- * @param name Delete symbol with this name
- * @return int
- */
-int scopeRemoveSymbol(Scope *scope, char *name);
-
-/**
  * @brief
  * @param scope search this table
  * @param name find item with this name

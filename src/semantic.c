@@ -16,202 +16,158 @@
 #include "error.h"
 #include "symtable.h"
 
-// =============================================
-//  HELPER FUNKCE PRO SEMANTIKU – NEPATŘÍ DO SYMTABLE
-// =============================================
-
-Symbol* findFunctionExact(SymTableStack* stack, const char* base, int argc)
+/**
+ * @brief Used to find exact symbol for function
+ *
+ * @param stack - symtable stack to search in
+ * @param base - name of function
+ * @param argc - count of arguments
+ * @return Symbol* - NULL if not declared else Symbol*
+ */
+Symbol* findFunctionExact(SymTableStack* stack, char* base, int argc)
 {
-    // sestavíme jméno:   name$argc
     char buff[256];
     snprintf(buff, sizeof(buff), "%s$%d", base, argc);
-
     return symTableStackFindSymbol(stack, buff);
 }
 
-Symbol* findFunctionAnyArity(SymTableStack* stack, const char* base)
+/**
+ * @brief  Used to check if there is function with same name but different arity
+ *
+ * @param stack - symtable stack searching function in
+ * @param base - name of function we are looking for
+ * @return Symbol* - NULL if not found, else Symbol*
+ */
+Symbol* findFunctionAnyArity(SymTableStack* stack, char* base)
 {
     Scope* global = stack->scopes[0];
 
     for (int i = 0; i < global->size; i++)
     {
-        Symbol* s = global->symbols[i];
-        if (!s || s == TOMBSTONE) continue;
+        Symbol* symbol = global->symbols[i];
+        if (!symbol || symbol == TOMBSTONE) continue;
 
-        if (s->kind == SYM_FUNC || s->kind == SYM_GET || s->kind == SYM_SET)
+        if (symbol->kind == SYM_FUNC || symbol->kind == SYM_GET || symbol->kind == SYM_SET)
         {
-            // všechny funkce mají uniqueName typu name$argc
-            const char* dollar = strchr(s->name, '$');
+            char* dollar = strchr(symbol->name, '$');
             if (!dollar) continue;
 
-            size_t len = dollar - s->name;
-            if (strncmp(s->name, base, len) == 0 && base[len] == '\0') return s;
+            size_t len = dollar - symbol->name;
+            if (strncmp(symbol->name, base, len) == 0 && base[len] == '\0') return symbol;
         }
     }
 
     return NULL;
 }
 
-Symbol* findGetter(SymTableStack* stack, const char* base)
+/**
+ * @brief Used to find if there is getter with same name
+ *
+ * @param stack - symtable stack searching function in
+ * @param base - name of function we are looking for
+ * @return Symbol* - NULL if not found, else Symbol*
+ */
+Symbol* findGetter(SymTableStack* stack, char* base)
 {
-    Scope* global = stack->scopes[0];
-
-    // Vytvoříme očekávané jméno:   base + "$get"
-    char expected[256];
-    snprintf(expected, sizeof(expected), "%s$get", base);
-
-    for (int i = 0; i < global->size; i++)
-    {
-        Symbol* s = global->symbols[i];
-        if (!s || s == TOMBSTONE) continue;
-
-        if (s->kind == SYM_GET && strcmp(s->name, expected) == 0) return s;
-    }
-
-    return NULL;
-}
-
-Symbol* findSetter(SymTableStack* stack, const char* base)
-{
-    Scope* global = stack->scopes[0];
-
-    // Vytvoříme očekávané jméno:   base + "$set"
     char expected[256];
     snprintf(expected, sizeof(expected), "%s$set", base);
-
-    for (int i = 0; i < global->size; i++)
-    {
-        Symbol* s = global->symbols[i];
-        if (!s || s == TOMBSTONE) continue;
-
-        if (s->kind == SYM_SET && strcmp(s->name, expected) == 0) return s;
-    }
-
-    return NULL;
+    return scopeFindSymbol(stack->scopes[0], expected);
 }
 
-/* --------------------------------------------------------- */
-/*  ZÁKLADNÍ POMOCNÉ FUNKCE PRO OPERÁTORY                    */
-/* --------------------------------------------------------- */
+/**
+ * @brief Used to find if there is setter with same name
+ *
+ * @param stack - symtable stack searching function in
+ * @param base - name of function we are looking for
+ * @return Symbol* - NULL if not found, else Symbol*
+ */
+Symbol* findSetter(SymTableStack* stack, char* base)
+{
+    char expected[256];
+    snprintf(expected, sizeof(expected), "%s$set", base);
+    return scopeFindSymbol(stack->scopes[0], expected);
+}
 
+/* ------------------------------------------------------- */
+/* OPERATIONS                                              */
+/* ------------------------------------------------------- */
+
+/**
+ * @brief Checking if right and left operands are compatible in multiplication
+ *
+ * @param left - left operand to be checked
+ * @param right - right operand to be checked
+ * @return true - operation is valid
+ * @return false - operation is invalid
+ */
 bool multiplication(AstNode* left, AstNode* right)
 {
     if (left->expressionType & TYPE_STRING)
-    {
-        // "string * int"
         return (right->expressionType & (TYPE_INT | TYPE_UNKNOWN)) != 0;
-    }
+
     if (left->expressionType & (TYPE_INT | TYPE_FLOAT))
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
 
     if (left->expressionType & TYPE_UNKNOWN)
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
+
     return false;
 }
 
-bool division(AstNode* left, AstNode* right)
+/**
+ * @brief Checking if right and left operands are compatible in division and substraction
+ *
+ * @param left - left operand to be checked
+ * @param right - right operand to be checked
+ * @return true - operation is valid
+ * @return false - operation is invalid
+ */
+bool divisionAndSubStraction(AstNode* left, AstNode* right)
 {
     if (left->expressionType & (TYPE_FLOAT | TYPE_INT))
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
+
     if (left->expressionType & TYPE_UNKNOWN)
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
+
     return false;
 }
 
+/**
+ * @brief Checking if right and left operands are compatible in addition
+ *
+ * @param left - left operand to be checked
+ * @param right - right operand to be checked
+ * @return true - operation is valid
+ * @return false - operation is invalid
+ */
 bool addition(AstNode* left, AstNode* right)
 {
     if (left->expressionType & TYPE_STRING)
-    {
-        // string + string
         return (right->expressionType & (TYPE_STRING | TYPE_UNKNOWN)) != 0;
-    }
+
     if (left->expressionType & (TYPE_INT | TYPE_FLOAT))
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
+
     if (left->expressionType & TYPE_UNKNOWN)
-    {
         return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_STRING | TYPE_UNKNOWN)) != 0;
-    }
+
     return false;
 }
 
-bool substraction(AstNode* left, AstNode* right)
-{
-    if (left->expressionType & (TYPE_INT | TYPE_FLOAT))
-    {
-        return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
-    if (left->expressionType & TYPE_UNKNOWN)
-    {
-        return (right->expressionType & (TYPE_INT | TYPE_FLOAT | TYPE_UNKNOWN)) != 0;
-    }
-    return false;
-}
-
-/**
- * Původní jednoduchá funkce – můžeš ji případně používat
- * nebo ji nechat jen jako "wrapper".
- */
-bool checkTypes(AstNode* left, AstNode* op, AstNode* right)
-{
-    switch (op->token.type)
-    {
-        case MULTIPLY:
-            return multiplication(left, right);
-        case DIVIDE:
-            return division(left, right);
-        case PLUS:
-            return addition(left, right);
-        case MINUS:
-            return substraction(left, right);
-
-        case IS_EQUAL:
-        case IS_BIGGER:
-        case IS_BIGGER_OR_EQUAL:
-        case IS_NOT_EQUAL:
-        case IS_SMALLER:
-        case IS_SMALLER_OR_EQUAL:
-            // pro jednoduchost povoleno, konkrétní typy kontroluje checkBinaryTypes
-            return true;
-
-        default:
-            break;
-    }
-    return true;
-}
-
-/**
- * Jednoduché "srovnání typů" – můžeš si ho volat kde chceš.
- * Zatím jen helper, aby existovalo tělo pro deklaraci.
- */
-void assignTypes(AstNode* left, AstNode* right)
-{
-    if (!left || !right) return;
-
-    // Pokud je jeden operand unknown, převezme typ druhého.
-    if (left->expressionType == TYPE_UNKNOWN && right->expressionType != TYPE_UNKNOWN)
-    {
-        left->expressionType = right->expressionType;
-    }
-    else if (right->expressionType == TYPE_UNKNOWN && left->expressionType != TYPE_UNKNOWN)
-    {
-        right->expressionType = left->expressionType;
-    }
-}
-
 /* --------------------------------------------------------- */
-/*  ROZŠÍŘENÁ TYPOVÁ KONTROLA PRO VÝRAZY                     */
+/*  Expression control                                       */
 /* --------------------------------------------------------- */
 
+/**
+ * @brief Used to decide what operation to check
+ *
+ * @param left - left operand to be checked
+ * @param op - operator used to decide which operation to check
+ * @param right - right operand to be checked
+ * @return true - operation is valid
+ * @return false - operation is invalid
+ */
 bool checkBinaryTypes(AstNode* left, AstNode* op, AstNode* right)
 {
     switch (op->token.type)
@@ -220,13 +176,11 @@ bool checkBinaryTypes(AstNode* left, AstNode* op, AstNode* right)
             return multiplication(left, right);
 
         case DIVIDE:
-            return division(left, right);
+        case MINUS:
+            return divisionAndSubStraction(left, right);
 
         case PLUS:
             return addition(left, right);
-
-        case MINUS:
-            return substraction(left, right);
 
         case IS_EQUAL:
         case IS_NOT_EQUAL:
@@ -251,6 +205,14 @@ bool checkBinaryTypes(AstNode* left, AstNode* op, AstNode* right)
     }
 }
 
+/**
+ * @brief Get the Binary Result Type of operation
+ *
+ * @param left - left operand to be checked
+ * @param op - operator used to decide which operation to check
+ * @param right - right operand to be checked
+ * @return ExprType - return type of expression
+ */
 ExprType getBinaryResultType(AstNode* left, AstNode* op, AstNode* right)
 {
     switch (op->token.type)
@@ -288,19 +250,9 @@ ExprType getBinaryResultType(AstNode* left, AstNode* op, AstNode* right)
 }
 
 /* --------------------------------------------------------- */
-/*  ZÁKLADNÍ SEMANTIKA VÝRAZU                               */
+/*  ZÁKLADNÍ SEMANTIKA VÝRAZU                                */
 /* --------------------------------------------------------- */
 
-/**
- * @brief Provede základní typovou kontrolu výrazu.
- *
- * Rekurzivně prochází AST_EXPRESSION a:
- *  - ověří, že operandy mají kompatibilní typy
- *  - nastaví expressionType u uzlů
- *
- * Funkce zatím neřeší funkční volání, gettery/settery ani proměnné
- * v symtable – to můžeš doplnit později.
- */
 void semanticExpression(AstNode* node)
 {
     if (!node) return;
@@ -313,19 +265,17 @@ void semanticExpression(AstNode* node)
 
         case AST_EXPRESSION:
         {
-            AstBin* ch = (AstBin*)node->children;
-            AstNode* left = ch->left;
-            AstNode* right = ch->right;
+            AstBin* children = (AstBin*)node->children;
+            AstNode* left = children->left;
+            AstNode* right = children->right;
 
-            // unary NOT
+            // NOT
             if (node->token.type == LOGICAL_NOT)
             {
                 semanticExpression(right);
                 if (!(right->expressionType & TYPE_BOOL) && right->expressionType != TYPE_UNKNOWN)
-                {
                     errorExit(SEM_TYPE, "Operand of '!' must be boolean", node->token.line,
                               &node->token);
-                }
                 node->expressionType = TYPE_BOOL;
                 return;
             }
@@ -334,22 +284,13 @@ void semanticExpression(AstNode* node)
             semanticExpression(right);
 
             if (!checkBinaryTypes(left, node, right))
-            {
                 errorExit(SEM_TYPE, "Type mismatch in expression", node->token.line, &node->token);
-            }
 
             node->expressionType = getBinaryResultType(left, node, right);
             return;
         }
 
-        case AST_FUN_CALL:
-            // Zatím neřešíme návratový typ – ponecháme UNKNOWN.
-            // Později můžeš doplnit lookup v symtable.
-            node->expressionType = TYPE_UNKNOWN;
-            return;
-
         default:
-            // ostatní uzly sem nepatří, nebo nemají vlastní typovou logiku
             return;
     }
 }
@@ -372,9 +313,9 @@ void semanticAssignment(AstNode* node)
 {
     if (!node) return;
 
-    AstBin* ch = (AstBin*)node->children;
-    AstNode* left = ch->left;
-    AstNode* right = ch->right;
+    AstBin* children = (AstBin*)node->children;
+    AstNode* left = children->left;
+    AstNode* right = children->right;
 
     // Vyhodnotíme typ pravé strany
     semanticExpression(right);
@@ -425,97 +366,44 @@ bool checkFunDec(Scope* globalScope)
 
     return true;
 }
-
-/**
- * @brief Placeholder pro řešení "resolve later" přes SLList.
- *
- * Parser má v Parser::resolveLater seznam uzlů, které chceš dořešit
- * až po prvním průchodu. Dokud to nemáš hotové, je bezpečné mít
- * tuhle funkci prázdnou – nic nerozbije.
- */
-void parserResolveLater(SLList list)
-{
-    (void)list;
-    // TODO: až budeš mít napojený resolveLater, můžeš tady:
-    //  - projít list
-    //  - pro každý uzel zavolat např. semanticExpression / resolveFunctionCall atd.
-}
+// ... [Previous includes and helper functions remain the same: findFunctionExact, etc.] ...
 
 /* --------------------------------------------------------- */
-/*  STUBY PRO FUNKCE, KTERÉ MŮŽE DEKLAROVAT semantic.h      */
+/* RESOLVE LATER LOGIC                                      */
 /* --------------------------------------------------------- */
 
 /**
- * @brief Stub pro volání funkce – zatím jen nastaví TYPE_UNKNOWN.
- *
- * Pokud máš v semantic.h deklaraci `void resolveFunctionCall(AstNode*);`,
- * tohle ji uspokojí a nebude ti hlásit implicit declaration.
+ * @brief Logic to resolve a single AST_FUN_CALL node.
+ * Checks existence, updates types, and validates arguments.
  */
-void resolveFunctionCall(AstNode* call)
+void checkFunctionCallNode(AstNode* node, SymTableStack* stack)
 {
-    if (!call) return;
-    call->expressionType = TYPE_UNKNOWN;
-}
+    if (!node || node->type != AST_FUN_CALL) return;
 
-/**
- * @brief Stub pro případnou specializovanou "is" semantiku.
- *
- * Pokud ji nepotřebuješ, klidně ji nikdy nevolej.
- */
-void semanticIsExpression(AstNode* node)
-{
-    if (!node) return;
-    // 'is' má vždy boolean výsledek
-    node->expressionType = TYPE_BOOL;
-}
+    char* name = node->token.value->stringVal;
 
-/**
- * @brief Stub pro hromadné řešení "check later".
- *
- * Pokud někde používáš vlastní seznam (mimo SLList),
- * můžeš si jeho zpracování dát sem. Zatím prázdné.
- */
-void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
-{
-    ListItem* callItem = checkLaterList->firstItem;
+    // 1. Get argument count
+    AstNode* paramsNode = ((AstBin*)node->children)->right;
+    int argc = 0;
+    if (paramsNode && paramsNode->type == AST_PARAMS)
+        argc = ((AstN*)paramsNode->children)->childrenList->count;
 
-    while (callItem)
+    // 2. Try to find Exact Match (name$argc)
+    Symbol* exact = findFunctionExact(stack, name, argc);
+    if (exact)
     {
-        AstNode* call = callItem->item;
-        const char* name = call->token.value->stringVal;
-
-        // printf("[DEBUG] Resolving call to '%s'\n", name);
-
-        // --------------------------
-        // Get argument count
-        // --------------------------
-        AstNode* paramsNode = ((AstBin*)call->children)->right;
-        int argc = 0;
-        if (paramsNode && paramsNode->type == AST_PARAMS)
-            argc = ((AstN*)paramsNode->children)->childrenList->count;
-
-        // printf("[DEBUG]  argc = %d\n", argc);
-
-        // =====================================================================
-        // 1) Exact function name$argc
-        // =====================================================================
-        Symbol* exact = findFunctionExact(stack, name, argc);
-        if (exact)
+        // Check argument types against definition
+        if (paramsNode)
         {
-            // printf("[DEBUG]  -> Found exact match '%s'\n", exact->name);
-
-            // type-check arguments
             ListItem* argItem = ((AstN*)paramsNode->children)->childrenList->firstItem;
-
             for (int i = 0; i < argc; i++)
             {
+                if (!argItem) break;
                 AstNode* arg = argItem->item;
-                semanticExpression(arg);  // compute arg type
 
+                // Argument types must match
                 ExprType expected = exact->paramTypes[i];
                 ExprType got = arg->expressionType;
-
-                // printf("[DEBUG]    arg %d: got=%d expected=%d\n", i, got, expected);
 
                 if ((expected & got) == 0 && expected != TYPE_UNKNOWN)
                 {
@@ -524,58 +412,134 @@ void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
                 }
                 argItem = argItem->next;
             }
-
-            call->expressionType = exact->expressionType;
-
-            callItem = callItem->next;
-            continue;
         }
 
-        // =====================================================================
-        // 2) Getter?
-        // =====================================================================
-        Symbol* getter = findGetter(stack, name);
-        if (getter)
+        // Success: Update node type
+        node->expressionType = exact->expressionType;
+        return;
+    }
+
+    // 3. Try Getter
+    Symbol* getter = findGetter(stack, name);
+    if (getter)
+    {
+        if (argc != 0)
+            errorExit(SEM_ARG, "Getter cannot take arguments", node->token.line, &node->token);
+
+        node->expressionType = getter->expressionType;
+        return;
+    }
+
+    // 4. Try Setter
+    Symbol* setter = findSetter(stack, name);
+    if (setter)
+    {
+        errorExit(SEM_TYPE, "Setter cannot be called as a function", node->token.line,
+                  &node->token);
+    }
+
+    // 5. Wrong arity (Overload exists but wrong args)
+    Symbol* overload = findFunctionAnyArity(stack, name);
+    if (overload)
+    {
+        errorExit(SEM_ARG, "Wrong number of arguments", node->token.line, &node->token);
+    }
+
+    // 6. Undefined
+    errorExit(SEM_UNDEF, "Call to undefined function", node->token.line, &node->token);
+}
+
+/**
+ * @brief Recursively traverses the AST to resolve types that were unknown during parsing.
+ * Handles Assignments, Expressions, and Function Calls.
+ */
+void resolveRecursive(AstNode* node, SymTableStack* stack)
+{
+    if (!node) return;
+
+    switch (node->type)
+    {
+        case AST_FUN_CALL:
         {
-            // printf("[DEBUG]  -> Found getter '%s'\n", getter->name);
-
-            if (argc != 0)
-                errorExit(SEM_ARG, "Getter cannot take arguments", call->token.line, &call->token);
-
-            call->expressionType = getter->expressionType;
-
-            callItem = callItem->next;
-            continue;
+            checkFunctionCallNode(node, stack);
+            break;
         }
 
-        // =====================================================================
-        // 3) Setter?
-        // =====================================================================
-        Symbol* setter = findSetter(stack, name);
-        if (setter)
+        case AST_VAR_ASSIGN:
         {
-            // printf("[DEBUG]  -> Found setter '%s', but cannot be called\n", setter->name);
+            AstBin* children = (AstBin*)node->children;
+            resolveRecursive(children->right, stack);
 
-            errorExit(SEM_TYPE, "Setter cannot be called as a function", call->token.line,
-                      &call->token);
+            if (children->left->expressionType == TYPE_UNKNOWN)
+            {
+                children->left->expressionType = children->right->expressionType;
+
+                if (children->left->type == AST_IDENTIFIER)
+                {
+                    Symbol* s =
+                        symTableStackFindSymbol(stack, children->left->token.value->stringVal);
+                    if (s)
+                        s->expressionType = children->right->expressionType;
+                    else
+                    {
+                        Symbol* newSym = symbolCreate(children->left->token.value->stringVal,
+                                                      children->right->expressionType, SYM_VAR, 0);
+                        scopeAddSymbol(stack->scopes[stack->top], newSym);
+                    }
+                }
+            }
+
+            semanticAssignment(node);
+            node->expressionType = children->left->expressionType;
+            break;
         }
 
-        // =====================================================================
-        // 4) Wrong arity? (another overload exists)
-        // =====================================================================
-        Symbol* overload = findFunctionAnyArity(stack, name);
-        if (overload)
+        case AST_EXPRESSION:
         {
-            // printf("[DEBUG]  -> Found overload with different arity '%s'\n", overload->name);
+            AstBin* children = (AstBin*)node->children;
+            resolveRecursive(children->left, stack);
+            resolveRecursive(children->right, stack);
 
-            errorExit(SEM_ARG, "Wrong number of arguments", call->token.line, &call->token);
+            if (!checkBinaryTypes(children->left, node, children->right))
+            {
+                errorExit(SEM_TYPE, "Type mismatch in expression (resolved later)",
+                          node->token.line, &node->token);
+            }
+            node->expressionType = getBinaryResultType(children->left, node, children->right);
+            break;
         }
 
-        // =====================================================================
-        // 5) No match at all → undefined function
-        // =====================================================================
-        // printf("[DEBUG]  -> Function '%s' not defined\n", name);
+        case AST_LITERAL:
+            return;
 
-        errorExit(SEM_UNDEF, "Call to undefined function", call->token.line, &call->token);
+        case AST_IDENTIFIER:
+            Symbol* symbol = symTableStackFindSymbol(stack, node->token.value->stringVal);
+            if (symbol) node->expressionType = symbol->expressionType;
+            break;
+        case AST_IFJ:
+            node->expressionType = ((AstBin*)node->children)->right->expressionType;
+
+            break;
+        default:
+            return;
+    }
+}
+
+/**
+ * @brief Iterates through checkLaterList and resolves all unknown types
+ *
+ * @param checkLaterList - list to be resolved
+ * @param stack - symtable stack used for resolving symbol types
+ */
+void semanticResolveCheckLater(SLList* checkLaterList, SymTableStack* stack)
+{
+    if (!checkLaterList) return;
+
+    ListItem* resolve = checkLaterList->firstItem;
+
+    while (resolve)
+    {
+        resolveRecursive(resolve->item, stack);
+        resolve = resolve->next;
     }
 }

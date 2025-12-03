@@ -90,11 +90,13 @@ void freeSymTableStack(SymTableStack *stack)
 {
     if (!stack) return;
 
-    // for (int i = 0; i <= stack->top; i++) {
-    //     if (stack->tables[i] != NULL) {
-    //         symtableDeleteTable(stack->tables[i]);
-    //     }
-    // }
+    for (int i = 0; i <= stack->top; i++)
+    {
+        if (stack->scopes[i] != NULL)
+        {
+            freeScope(stack->scopes[i]);
+        }
+    }
 
     free(stack->scopes);
     free(stack);
@@ -209,41 +211,6 @@ int scopeAddSymbol(Scope *scope, Symbol *sym)
     }
 
     return -1;
-}
-
-int scopeRemoveSymbol(Scope *scope, char *name)
-{
-    if (scope == NULL || !name)
-    {
-        return 1;
-    }
-
-    unsigned int index = getHash(name, scope->size);
-
-    for (int i = 0; i < scope->size; i++)
-    {
-        unsigned int try = (index + i) % scope->size;
-
-        if (scope->symbols[try] == NULL)  // not found
-        {
-            return 1;
-        }
-
-        if (scope->symbols[try] == TOMBSTONE)  // can be found deeper
-        {
-            continue;
-        }
-
-        if (strcmp(scope->symbols[try]->name, name) == 0)  // found
-        {
-            freeSymbol(scope->symbols[try]);
-            scope->symbols[try] = TOMBSTONE;
-            scope->currentSize--;
-            return 0;
-        }
-    }
-
-    return 1;
 }
 
 Symbol *scopeFindSymbol(Scope *scope, char *name)

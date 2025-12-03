@@ -667,11 +667,11 @@ AstNode* parseFunDec(Parser* parser)
 
     parserLookAhead(parser);
 
-    if (parser->lookAhead.type == LPAR)
+    if (parser->lookAhead.type == LPAR)  // ident(
     {
         children->left = parseParams(parser);
     }
-    else if (parser->lookAhead.type == ASSIGN)
+    else if (parser->lookAhead.type == ASSIGN)  // ident=(
 
     {
         funNode->type = AST_FUN_SET;
@@ -702,7 +702,7 @@ AstNode* parseFunDec(Parser* parser)
         paramsCount = ((AstN*)children->left->children)->childrenList->count;
 
     Symbol* funSymbol =
-        symbolCreate(funNode->token.value->stringVal, TYPE_UNKNOWN, symType, paramsCount);
+        symbolCreate(funNode->token.value->stringVal, TYPE_NULL, symType, paramsCount);
 
     Symbol* foundSymbol = symTableStackFindSymbol(parser->symStack, funSymbol->name);
     if (foundSymbol && foundSymbol->numOfParams == paramsCount && foundSymbol->declared)
@@ -741,6 +741,7 @@ AstNode* parseFunDec(Parser* parser)
     }
 
     children->right = parseBlock(parser, funSymbol);
+    funNode->expressionType = funSymbol->expressionType;
 
     symTableStackPop(parser->symStack);
 
@@ -920,6 +921,7 @@ AstNode* parseIfj(Parser* parser)
     AstNode* node = astCreateNode(AST_IFJ);
     AstBin* children = node->children;
     children->right = parseFunCall(parser);
+    node->expressionType = children->right->expressionType;
     return node;
 }
 
@@ -948,9 +950,8 @@ AstNode* parseVarDec(Parser* parser)
 
 AstNode* parseVarAssign(Parser* parser)
 {
-    // printf("\n PARSE VAR ASSIGN\n");
-
     parserAdvance(parser);
+
     AstNode* leaf = astCreateNode(AST_IDENTIFIER);
     tokenDeepCopy(&parser->current, &leaf->token);
 
@@ -961,22 +962,23 @@ AstNode* parseVarAssign(Parser* parser)
     AstBin* children = node->children;
     children->left = leaf;
 
-    Symbol* varAssign = symTableStackFindSymbol(parser->symStack, leaf->token.value->stringVal);
+    Symbol* leafSymbol = symTableStackFindSymbol(parser->symStack, leaf->token.value->stringVal);
 
-    if (!varAssign && leaf->token.type != GLOBAL_IDENTIFIER)
+    if (!leafSymbol && leaf->token.type != GLOBAL_IDENTIFIER)
     {
         Symbol* setterSym = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_SET, 1);
         Symbol* setter = symTableStackFindSymbol(parser->symStack, setterSym->name);
-        if (!setter)
+
+        if (!setter && !leafSymbol)
         {
             errorExit(SEM_UNDEF, "Undefined variable", leaf->token.line, &leaf->token);
         }
     }
 
-    else if (!varAssign)
+    else if (!leafSymbol)
     {
-        varAssign = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
-        scopeAddSymbol(parser->symStack->scopes[0], varAssign);
+        leafSymbol = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
+        scopeAddSymbol(parser->symStack->scopes[0], leafSymbol);
     }
 
     parserLookAhead(parser);
@@ -1009,8 +1011,11 @@ AstNode* parseVarAssign(Parser* parser)
             semanticAssignment(node);
             break;
     }
-    if (varAssign) varAssign->expressionType = leaf->expressionType;
+    if (leafSymbol) leafSymbol->expressionType = leaf->expressionType;
     node->expressionType = children->right->expressionType;
+
+    if ((node->expressionType & TYPE_UNKNOWN) == 1) listAppend(parser->resolveLater, node);
+
     return node;
 }
 
