@@ -97,15 +97,14 @@ typedef struct AstDataBlock
 
 
     <program>       :: <class_dec> EOF
-    <class_dec>     :: KW_CLASS IDENTIFIER  <block>
+    <class_dec>     :: KW_CLASS IDENTIFIER LCURLY EOL { <fun_dec> } RCURLY
 
     <st_list>       :: { <statement> } // 0 nebo vicekrat
 
     <statement>     :: <ifj>
     <statement>     :: <block>
     <statement>     :: <return>
-    <statement>     :: <fun_dec>
-    <statement>     :: <if_stmt>
+    <statement>     :: <if_chain>
     <statement>     :: <var_dec>
     <statement>     :: <var_assign>
     <statement>     :: <fun_call>
@@ -126,7 +125,7 @@ typedef struct AstDataBlock
 
     <block>         :: LCURL EOL <st_list>  RCURLY EOL
     
-    <var_dec>       :: KW_VAR <id> EOL
+    <var_dec>       :: KW_VAR IDENTIFIER EOL
     <var_assign>    :: <id> KW_ASSIGN <exp> EOL
 
     <ifj>           :: KW_IFJ DOT <fun_call>

@@ -5,9 +5,14 @@ var a
 var b
 var c
 var d
+a = 5
+b = 3
+c = 4
+d = 10
 a = (a + (b + c)) * d
 if (a != 0) {
 __d = Ifj.write("ops")
+var a
 } else {
 __d = Ifj.write("ops")
 }

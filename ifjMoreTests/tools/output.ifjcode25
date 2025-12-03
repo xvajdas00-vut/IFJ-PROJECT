@@ -1,29 +1,29 @@
-[CLASS_DEC  Program]
-└─ [FUN_DEC  main]
-   ├─ [PARAMS ]
-   └─ [BLOCK ]
-      ├─ [VAR_DEC  s1]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s1]
-      │  └─ [LITERAL  Hello]
-      ├─ [VAR_DEC  s2]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s2]
-      │  └─ [LITERAL   World]
-      ├─ [VAR_DEC  s3]
-      ├─ [VAR_ASSIGN ]
-      │  ├─ [IDENTIFIER  s3]
-      │  └─ [EXPRESSION '+' NULL]
-      │     ├─ [IDENTIFIER  s1]
-      │     └─ [IDENTIFIER  s2]
-      └─ [VAR_ASSIGN ]
-         ├─ [IDENTIFIER  __d]
-         └─ [IFJ  write]
-            └─ [FUN_CALL  write]
-               └─ [PARAMS ]
-                  └─ [IDENTIFIER  s3]
+[CLASS_DEC  Program | UNKNOWN]
+└─ [FUN_DEC  main | UNKNOWN]
+   ├─ [PARAMS  | UNKNOWN]
+   └─ [BLOCK  | UNKNOWN]
+      ├─ [VAR_DEC  s1 | NULL]
+      ├─ [VAR_ASSIGN  | STRING]
+      │  ├─ [IDENTIFIER  s1 | STRING]
+      │  └─ [LITERAL  Hello | STRING]
+      ├─ [VAR_DEC  s2 | NULL]
+      ├─ [VAR_ASSIGN  | STRING]
+      │  ├─ [IDENTIFIER  s2 | STRING]
+      │  └─ [LITERAL   World | STRING]
+      ├─ [VAR_DEC  s3 | NULL]
+      ├─ [VAR_ASSIGN  | UNKNOWN]
+      │  ├─ [IDENTIFIER  s3 | UNKNOWN]
+      │  └─ [EXPRESSION '+' NULL | UNKNOWN]
+      │     ├─ [IDENTIFIER  s1 | STRING]
+      │     └─ [IDENTIFIER  s2 | STRING]
+      └─ [VAR_ASSIGN  | UNKNOWN]
+         ├─ [IDENTIFIER  __d | UNKNOWN]
+         └─ [IFJ  | UNKNOWN]
+            └─ [FUN_CALL  write | NULL]
+               └─ [PARAMS  | UNKNOWN]
+                  └─ [IDENTIFIER  s3 | UNKNOWN]
 .IFJcode25
-JUMP main$0
+JUMP $$main_entry
 
 LABEL main$0
 CREATEFRAME
@@ -31,24 +31,70 @@ PUSHFRAME
 
 
 DEFVAR LF@s1$1
+MOVE LF@s1$1 nil@nil
 PUSHS string@Hello
 POPS LF@s1$1
 
 DEFVAR LF@s2$1
+MOVE LF@s2$1 nil@nil
 PUSHS string@\032World
 POPS LF@s2$1
 
 DEFVAR LF@s3$1
+MOVE LF@s3$1 nil@nil
 PUSHS LF@s1$1
 PUSHS LF@s2$1
+CREATEFRAME
+PUSHFRAME
+DEFVAR LF@$$tmp_0$1
+DEFVAR LF@$$tmp_1$1
+DEFVAR LF@$$tmp_2$1
+DEFVAR LF@$$tmp_3$1
+POPS LF@$$tmp_0$1
+POPS LF@$$tmp_1$1
+TYPE LF@$$tmp_2$1 LF@$$tmp_0$1
+TYPE LF@$$tmp_3$1 LF@$$tmp_1$1
+JUMPIFNEQ $not_str_1 LF@$$tmp_3$1 string@string
+JUMPIFNEQ $not_str_1 LF@$$tmp_2$1 string@string
+CONCAT LF@$$tmp_1$1 LF@$$tmp_1$1 LF@$$tmp_0$1
+PUSHS LF@$$tmp_1$1
+JUMP $op_end_0
+LABEL $not_str_1
+JUMPIFEQ $op_flt_2 LF@$$tmp_3$1 string@float
+JUMPIFEQ $op_flt_2 LF@$$tmp_2$1 string@float
+LABEL $op_int_3
+PUSHS LF@$$tmp_1$1
+PUSHS LF@$$tmp_0$1
 ADDS
+JUMP $op_end_0
+LABEL $op_flt_2
+JUMPIFEQ $a_ok_4 LF@$$tmp_3$1 string@float
+INT2FLOAT LF@$$tmp_1$1 LF@$$tmp_1$1
+LABEL $a_ok_4
+JUMPIFEQ $b_ok_5 LF@$$tmp_2$1 string@float
+INT2FLOAT LF@$$tmp_0$1 LF@$$tmp_0$1
+LABEL $b_ok_5
+PUSHS LF@$$tmp_1$1
+PUSHS LF@$$tmp_0$1
+ADDS
+LABEL $op_end_0
+POPFRAME
 POPS LF@s3$1
 
-DEFVAR LF@$$tmp_0$1
-MOVE LF@$$tmp_0$1 LF@s3$1
-WRITE LF@$$tmp_0$1
+DEFVAR LF@$$tmp_4$1
+MOVE LF@$$tmp_4$1 LF@s3$1
+WRITE LF@$$tmp_4$1
+PUSHS nil@nil
 POPS GF@__d
 
+PUSHS nil@nil
+POPFRAME
 RETURN
 
+EXIT int@0
+
+LABEL $$main_entry
+DEFVAR GF@__d
+MOVE GF@__d nil@nil
+CALL main$0
 EXIT int@0

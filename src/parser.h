@@ -152,25 +152,19 @@ typedef struct
 
 typedef enum
 {
-    PREC_ID,      // identifier / literal
-    PREC_IS,      // is (typ checking / comparison)
-    PREC_TYPE,    // TYPE token
-    PREC_LPAREN,  // (
-    PREC_RPAREN,  // )
-    PREC_MUL,     // *
-    PREC_DIV,     // /
-    PREC_PLUS,    // +
-    PREC_MINUS,   // -
-    PREC_LT,      // <
-    PREC_LE,      // <=
-    PREC_GT,      // >
-    PREC_GE,      // >=
-    PREC_EQ,      // ==
-    PREC_NE,      // !=
-    PREC_AND,     // &&
-    PREC_OR,      // ||
-    PREC_NOT,     // !
-    PREC_END,     // special symbol for $ / end of input
+    PREC_ID,         // identifier / literal
+    PREC_IS,         // is (typ checking / comparison)
+    PREC_TYPE,       // TYPE token
+    PREC_LPAREN,     // (
+    PREC_RPAREN,     // )
+    PREC_MULDIV,     // *
+    PREC_PLUSMINUS,  // +
+    PREC_CMP,        // >= < > <=
+    PREC_EQ,         // == !=
+    PREC_AND,        // &&
+    PREC_OR,         // ||
+    PREC_NOT,        // !
+    PREC_END,        // special symbol for $ / end of input
     NUM_PRECEDENCE
 } PrecedenceSymbol;
 
@@ -246,8 +240,8 @@ void astStackPush(AstStack* stack, AstNode* node);
 //* ----------------------------------------------------- */
 
 void parseProgram(Parser* p);
-void parseStList(Parser* p, SLList* list);
-AstNode* parseBlock(Parser* p);
+void parseStList(Parser* parser, SLList* list, Symbol* funSym);
+AstNode* parseBlock(Parser* parser, Symbol* funSym);
 AstNode* parseClassDec(Parser* p);
 AstNode* parseStatement(Parser* p);
 AstNode* parseFunDec(Parser* p);
@@ -257,16 +251,15 @@ AstNode* parseIfj(Parser* p);
 AstNode* parseIfjTail(Parser* p);
 AstNode* parseVarDec(Parser* p);
 AstNode* parseVarAssign(Parser* p);
-AstNode* parseReturn(Parser* p);
+AstNode* parseReturn(Parser* parser, Symbol* funSym);
 AstNode* parseReturnTail(Parser* p);
-AstNode* parseIf(Parser* p);
-AstNode* parseIfElse(Parser* parser);
-AstNode* parseElse(Parser* p);
+AstNode* parseIf(Parser* parser, Symbol* funSym);
+AstNode* parseIfElse(Parser* parser, Symbol* funSym);
+AstNode* parseElse(Parser* p, Symbol* funSym);
 AstNode* parseExp(Parser* p);
-AstNode* parseWhile(Parser* p);
+AstNode* parseWhile(Parser* p, Symbol* funSym);
 
-void parseIfChain(Parser* p, SLList* list);
-
+void parseIfChain(Parser* p, SLList* list, Symbol* funSym);
 /* ----------------------------------------------------- */
 /* Precedence                                            */
 /* ----------------------------------------------------- */

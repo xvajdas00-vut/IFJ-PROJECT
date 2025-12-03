@@ -208,7 +208,7 @@ AstNode* astInit(void)
 void astDispose(AstNode* tree)
 {
     if (tree == NULL) return;
-    
+
     switch (tree->type)
     {
         case AST_VAR_DEC:
@@ -242,7 +242,7 @@ void astDispose(AstNode* tree)
         {
             AstN* children = tree->children;
             if (!children) break;
-            
+
             // Uvoľníme uzly rekurzívne - NEPOUŽÍVAME listDispose, lebo ten uvoľňuje uzly,
             // ktoré sú už súčasťou AST stromu a uvoľnia sa rekurzívne
             SLList* list = children->childrenList;
@@ -258,7 +258,7 @@ void astDispose(AstNode* tree)
                 }
                 free(list);
             }
-            
+
             free(children);
             break;
         }
@@ -380,6 +380,7 @@ void assignTypeFromToken(AstNode* node, Parser* parser)
                 // 3) Nic → chyba
                 errorExit(SEM_UNDEF, "Undefined variable", node->token.line, &node->token);
             }
+            node->expressionType = symbol->expressionType;
             break;
         case GLOBAL_IDENTIFIER:
             Symbol* globalSymbol =
@@ -580,13 +581,13 @@ AstNode* parseClassDec(Parser* parser)
     return classNode;
 }
 
-AstNode* parseBlock(Parser* parser)
+AstNode* parseBlock(Parser* parser, Symbol* funSym)
 {
     char* msg[] = {"'{'", "new line"};
     parserValidateSequence(parser, (TokenType[]){LCURLY, EOL}, msg, 2);
 
     AstNode* node = astCreateNode(AST_BLOCK);
-    parseStList(parser, ((AstN*)node->children)->childrenList);
+    parseStList(parser, ((AstN*)node->children)->childrenList, funSym);
 
     parserAdvance(parser);
     parserValidate(parser, RCURLY, "Invalid Syntax expected '}' after new line");
@@ -601,7 +602,7 @@ AstNode* parseBlock(Parser* parser)
     return node;
 }
 
-void parseStList(Parser* parser, SLList* list)
+void parseStList(Parser* parser, SLList* list, Symbol* funSym)
 {
     AstNode* node;
 
@@ -616,19 +617,19 @@ void parseStList(Parser* parser, SLList* list)
 
             case LCURLY:
                 symTableStackPush(parser->symStack);
-                node = parseBlock(parser);
+                node = parseBlock(parser, funSym);
                 symTableStackPop(parser->symStack);
                 break;
 
             case KW_RETURN:
-                node = parseReturn(parser);
+                node = parseReturn(parser, funSym);
                 break;
 
             case KW_WHILE:
-                node = parseWhile(parser);
+                node = parseWhile(parser, funSym);
                 break;
             case KW_IF:
-                parseIfChain(parser, list);
+                parseIfChain(parser, list, funSym);
                 parserLookAhead(parser);
                 continue;
                 break;
@@ -739,7 +740,7 @@ AstNode* parseFunDec(Parser* parser)
         scopeAddSymbol(parser->symStack->scopes[top], symbol);
     }
 
-    children->right = parseBlock(parser);
+    children->right = parseBlock(parser, funSymbol);
 
     symTableStackPop(parser->symStack);
 
@@ -876,6 +877,7 @@ AstNode* parseFunCall(Parser* parser)
     AstNode* node = astCreateNode(AST_FUN_CALL);
     tokenDeepCopy(funcIdentifierToken, &node->token);
     freeToken(funcIdentifierToken);
+    free(funcIdentifierToken);
     ((AstBin*)node->children)->right = parseArguments(parser);
     if (((AstBin*)node->children)->right)
     {
@@ -890,10 +892,15 @@ AstNode* parseFunCall(Parser* parser)
         funDec = symTableStackFindSymbol(parser->symStack, funCall->name);
     }
 
-    if (!funDec) listAppend(parser->resolveLater, node);
+    if (!funDec)
+        listAppend(parser->resolveLater, node);
+    else
+        node->expressionType = funDec->expressionType;
 
     parserAdvance(parser);
     parserValidate(parser, EOL, "Invalid syntax, expected 'EOL' after identifier");
+    freeSymbol(funCall);
+
     return node;
 }
 
@@ -911,7 +918,6 @@ AstNode* parseIfj(Parser* parser)
     parserValidate(parser, IDENTIFIER, "Invalid syntax, expected function name after '.'");
 
     AstNode* node = astCreateNode(AST_IFJ);
-    tokenDeepCopy(&parser->current, &node->token);
     AstBin* children = node->children;
     children->right = parseFunCall(parser);
     return node;
@@ -929,13 +935,14 @@ AstNode* parseVarDec(Parser* parser)
     AstNode* leaf = astCreateNode(AST_VAR_DEC);
     tokenDeepCopy(&parser->current, &leaf->token);
     Symbol* funSym = scopeFindSymbol(parser->symStack->scopes[top], leaf->token.value->stringVal);
-    if (funSym) errorExit(SEM_REDEF, "Redefining parameters", leaf->token.line, &leaf->token);
+    if (funSym) errorExit(SEM_REDEF, "Redefining variable", leaf->token.line, &leaf->token);
 
-    Symbol* symbol = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
+    Symbol* symbol = symbolCreate(leaf->token.value->stringVal, TYPE_NULL, SYM_VAR, 0);
     scopeAddSymbol(parser->symStack->scopes[top], symbol);
 
     parserAdvance(parser);
     parserValidate(parser, EOL, "Invalid syntax, expected EOL after ID");
+    leaf->expressionType = symbol->expressionType;
     return leaf;
 }
 
@@ -968,8 +975,8 @@ AstNode* parseVarAssign(Parser* parser)
 
     else if (!varAssign)
     {
-        Symbol* globVar = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
-        scopeAddSymbol(parser->symStack->scopes[0], globVar);
+        varAssign = symbolCreate(leaf->token.value->stringVal, TYPE_UNKNOWN, SYM_VAR, 0);
+        scopeAddSymbol(parser->symStack->scopes[0], varAssign);
     }
 
     parserLookAhead(parser);
@@ -1002,11 +1009,12 @@ AstNode* parseVarAssign(Parser* parser)
             semanticAssignment(node);
             break;
     }
-
+    if (varAssign) varAssign->expressionType = leaf->expressionType;
+    node->expressionType = children->right->expressionType;
     return node;
 }
 
-AstNode* parseReturn(Parser* parser)
+AstNode* parseReturn(Parser* parser, Symbol* funSym)
 {
     parserAdvance(parser);  // consume KW_RETURN
 
@@ -1017,13 +1025,17 @@ AstNode* parseReturn(Parser* parser)
     if (!children->right)
         errorExit(SYNTAX_ERROR, "return is missing expression", node->token.line, &node->token);
     semanticExpression(children->right);
+    if ((funSym->expressionType & TYPE_UNKNOWN) == 1)
+        funSym->expressionType = children->right->expressionType;
+    else
+        funSym->expressionType = funSym->expressionType | children->right->expressionType;
 
     return node;
 }
 
-void parseIfChain(Parser* p, SLList* list)
+void parseIfChain(Parser* p, SLList* list, Symbol* funSym)
 {
-    AstNode* node = parseIf(p);
+    AstNode* node = parseIf(p, funSym);
     listAppend(list, node);
     parserLookAhead(p);
 
@@ -1035,9 +1047,9 @@ void parseIfChain(Parser* p, SLList* list)
         AstNode* node;
 
         if (p->lookAhead.type == KW_IF)
-            node = parseIfElse(p);
+            node = parseIfElse(p, funSym);
         else
-            node = parseElse(p);
+            node = parseElse(p, funSym);
 
         listAppend(list, node);
 
@@ -1045,7 +1057,7 @@ void parseIfChain(Parser* p, SLList* list)
     }
 }
 
-AstNode* parseIf(Parser* parser)
+AstNode* parseIf(Parser* parser, Symbol* funSym)
 {
     parserAdvance(parser);  // consume KW_IF
 
@@ -1062,12 +1074,12 @@ AstNode* parseIf(Parser* parser)
     parserValidate(parser, RPAR, "Invalid syntax, expected ')' after '(' or parameters");
 
     symTableStackPush(parser->symStack);
-    children->right = parseBlock(parser);
+    children->right = parseBlock(parser, funSym);
     symTableStackPop(parser->symStack);
     return node;
 }
 
-AstNode* parseIfElse(Parser* parser)
+AstNode* parseIfElse(Parser* parser, Symbol* funSym)
 {
     parserAdvance(parser);
     parserValidate(parser, LPAR, "Invalid syntax, expected '(' after identifier");
@@ -1081,23 +1093,23 @@ AstNode* parseIfElse(Parser* parser)
     parserValidate(parser, RPAR, "Invalid syntax, expected ')' after '(' or parameters");
 
     symTableStackPush(parser->symStack);
-    children->right = parseBlock(parser);
+    children->right = parseBlock(parser, funSym);
     symTableStackPop(parser->symStack);
     return node;
 }
 
-AstNode* parseElse(Parser* parser)
+AstNode* parseElse(Parser* parser, Symbol* funSym)
 {
     AstNode* node = astCreateNode(AST_ELSE_STMT);
     AstBin* children = node->children;
 
     symTableStackPush(parser->symStack);
-    children->right = parseBlock(parser);
+    children->right = parseBlock(parser, funSym);
     symTableStackPop(parser->symStack);
     return node;
 }
 
-AstNode* parseWhile(Parser* parser)
+AstNode* parseWhile(Parser* parser, Symbol* funSym)
 {
     parserAdvance(parser);  // consume KW_IF
     parserAdvance(parser);
@@ -1114,7 +1126,7 @@ AstNode* parseWhile(Parser* parser)
     parserValidate(parser, RPAR, "Invalid syntax, expected ')' after '(' or parameters");
 
     symTableStackPush(parser->symStack);
-    children->right = parseBlock(parser);
+    children->right = parseBlock(parser, funSym);
     symTableStackPop(parser->symStack);
     return node;
 }
@@ -1129,28 +1141,23 @@ AstNode* parseWhile(Parser* parser)
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
 //* ----------------------------------------------------- */
+//* cmp - < > <= >= , MD - * / PM - +-  /
 
 const int PRECEDENCE_TABLE[NUM_PRECEDENCE][NUM_PRECEDENCE] = {
-    /*        id  is   T   (   )   *   /   +   -   <  <=   >  >=  ==  !=  &&  ||   !   $ */
-    /* id */ {+0, -1, +0, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +0, +1},
-    /* is */ {+0, +0, -1, +0, -1, +0, +0, +0, +0, +0, +0, +0, +0, +1, +1, +1, +1, +0, +1},
-    /*TYPE*/ {+0, +0, +0, +0, -1, +0, +0, +0, +0, +0, +0, +0, +0, -1, -1, -1, -1, +0, +1},
-    /* (  */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1},
-    /* )  */ {+0, +1, +0, +0, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* *  */ {-1, -1, +0, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* /  */ {-1, -1, +0, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* +  */ {-1, -1, +0, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* -  */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* <  */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* <= */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* >  */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* >= */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, +1, +1, +1, +1, -1, +1},
-    /* == */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, -1, +1},
-    /* != */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, +1, +1, +1, -1, +1},
-    /* && */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, +1, -1, +1},
-    /* || */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1, -1, +1},
-    /* NOT*/ {-1, -1, +0, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1},
-    /* $  */ {-1, -1, -1, -1, +1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1}};
+    /*        id  is   T   (   )  MD  PM  cmp eq  &&  ||   !   $ */
+    /* id */ {+0, -1, +0, +0, -1, -1, -1, -1, -1, -1, -1, +0, +1},
+    /* is */ {+0, +0, -1, +0, -1, +0, +0, +0, +1, +1, +1, +0, +1},
+    /*TYPE*/ {+0, +0, +0, +0, -1, +0, +0, +0, -1, -1, -1, +0, +1},
+    /* (  */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, -1, -1, +1},
+    /* )  */ {+0, +1, +0, +0, -1, +1, +1, +1, +1, +1, +1, -1, +1},
+    /* MD */ {-1, -1, +0, -1, -1, +1, +1, +1, +1, +1, +1, -1, +1},
+    /* PM */ {-1, -1, +0, -1, -1, -1, +1, +1, +1, +1, +1, -1, +1},
+    /* cmp*/ {-1, -1, +0, -1, -1, -1, -1, +1, +1, +1, +1, -1, +1},
+    /* eq */ {-1, -1, +0, -1, -1, -1, -1, -1, +1, +1, +1, -1, +1},
+    /* && */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, +1, +1, -1, +1},
+    /* || */ {-1, -1, +0, -1, -1, -1, -1, -1, -1, -1, +1, -1, +1},
+    /* NOT*/ {-1, -1, +0, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1},
+    /* $  */ {-1, -1, -1, -1, +1, -1, -1, -1, -1, -1, -1, -1, +1}};
 
 PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
 {
@@ -1175,22 +1182,19 @@ PrecedenceSymbol getPrecedenceSymbol(TokenType tokenType)
         case IS_NOT_EQUAL:
             return PREC_EQ;  // ==, !=
         case IS_SMALLER:
-            return PREC_LT;
         case IS_SMALLER_OR_EQUAL:
-            return PREC_LE;
         case IS_BIGGER:
-            return PREC_GT;
         case IS_BIGGER_OR_EQUAL:
-            return PREC_GE;
+            return PREC_CMP;
 
         case PLUS:
-            return PREC_PLUS;
         case MINUS:
-            return PREC_MINUS;
+            return PREC_PLUSMINUS;
+
         case MULTIPLY:
-            return PREC_MUL;
         case DIVIDE:
-            return PREC_DIV;
+            return PREC_MULDIV;
+
         case LPAR:
             return PREC_LPAREN;
         case LOGICAL_AND:

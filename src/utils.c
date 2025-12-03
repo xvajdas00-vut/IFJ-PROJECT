@@ -18,7 +18,9 @@
 
 #include "error.h"
 #include "parser.h"
+#include "semantic.h"
 
+#define MAX_TYPE_STRING_LEN 100
 /**
  * Duplicate a string (like strdup)
  * Returns a newly allocated copy of str, or NULL if allocation fails
@@ -64,6 +66,83 @@ void printEscapedString(const char* str)
         }
         str++;
     }
+}
+
+/**
+ * @brief Převede bitovou masku ExprType na popisný řetězec.
+ * * @param type Bitová maska typů (např. TYPE_INT | TYPE_STRING).
+ * @return const char* Staticky alokovaný řetězec.
+ */
+const char* exprTypeToStr(ExprType type)
+{
+    // Používáme statický buffer, protože tato funkce by neměla alokovat paměť
+    // a caller by ji neměl uvolňovat.
+    static char buffer[MAX_TYPE_STRING_LEN];
+    buffer[0] = '\0';  // Inicializace prázdného řetězce
+    bool first = true;
+
+    // 1. Zpracování speciálního případu UNKNOWN
+    if (type == TYPE_UNKNOWN)
+    {
+        return "UNKNOWN";
+    }
+
+    // 2. Procházení všech možných typů a kontrola bitové masky
+
+    // Zpracování UNKNOWN, pokud je součástí širší masky (např. UNKNOWN | INT)
+    if (type & TYPE_UNKNOWN)
+    {
+        strcat(buffer, "UNKNOWN");
+        first = false;
+    }
+
+    // TYPE_INT
+    if (type & TYPE_INT)
+    {
+        if (!first) strcat(buffer, " | ");
+        strcat(buffer, "INT");
+        first = false;
+    }
+
+    // TYPE_FLOAT
+    if (type & TYPE_FLOAT)
+    {
+        if (!first) strcat(buffer, " | ");
+        strcat(buffer, "FLOAT");
+        first = false;
+    }
+
+    // TYPE_STRING
+    if (type & TYPE_STRING)
+    {
+        if (!first) strcat(buffer, " | ");
+        strcat(buffer, "STRING");
+        first = false;
+    }
+
+    // TYPE_BOOL
+    if (type & TYPE_BOOL)
+    {
+        if (!first) strcat(buffer, " | ");
+        strcat(buffer, "BOOL");
+        first = false;
+    }
+
+    // TYPE_NULL
+    if (type & TYPE_NULL)
+    {
+        if (!first) strcat(buffer, " | ");
+        strcat(buffer, "NULL");
+        first = false;
+    }
+
+    // 3. Kontrola, zda se nenašel žádný platný typ
+    if (buffer[0] == '\0')
+    {
+        return "N/A (Empty Mask)";
+    }
+
+    return buffer;
 }
 
 const char* tokenTypeStr(TokenType type)
@@ -338,6 +417,9 @@ void printASTTree(AstNode* node, int level, int isLast, int* prefix)
         printf("%s ", tokenTypeName(node->token.type));
         printTokenValue(&node->token);
     }
+
+    printf(" | %s", exprTypeToStr(node->expressionType));
+
     printf("]\n");
 
     // Collect children

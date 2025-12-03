@@ -104,8 +104,8 @@ int main(int argc, char const* argv[])
         loadIFJBuiltins(symStack);
         parseProgram(parser);
         semanticResolveCheckLater(resolveLater, parser->symStack);
-        // int prefix[128] = {0};
-        // printASTTree(parser->root, 0, 0, prefix);
+        int prefix[128] = {0};
+        printASTTree(parser->root, 0, 0, prefix);
 
         checkFunDec(symStack->scopes[0]);
 
@@ -117,16 +117,18 @@ int main(int argc, char const* argv[])
             parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
         }
 
-        if (resolveLater) {
-             ListItem* current = resolveLater->firstItem;
-             while (current) {
-                 ListItem* next = current->next;
-                 free(current);
-                 current = next;
-             }
-             free(resolveLater);
+        if (resolveLater)
+        {
+            ListItem* current = resolveLater->firstItem;
+            while (current)
+            {
+                ListItem* next = current->next;
+                free(current);
+                current = next;
+            }
+            free(resolveLater);
         }
-
+        symTableStackPop(symStack);
         freeSymTableStack(symStack);
         free(parser);
         disposeScanner(scanner);
@@ -305,25 +307,27 @@ int main(int argc, char const* argv[])
             // Načítanie vstavaných funkcií
             loadIFJBuiltins(symStack);
 
-            //int prefix[128] = {0};
+            // int prefix[128] = {0};
             parseProgram(parser);
 
             semanticResolveCheckLater(resolveLater, parser->symStack);
             checkFunDec(symStack->scopes[0]);
-            
+
             if (parser->root)
             {
-                //printASTTree(parser->root, 0, 1, prefix);
+                // printASTTree(parser->root, 0, 1, prefix);
                 generate(parser->root, symStack);
                 astDispose(parser->root);
                 parser->root = NULL;  // Zabrániť dvojitému uvoľneniu
             }
 
-            if (resolveLater) {
+            if (resolveLater)
+            {
                 ListItem* current = resolveLater->firstItem;
-                while (current) {
+                while (current)
+                {
                     ListItem* next = current->next;
-                    free(current); // Uvoľníme len ListItem, nie current->item (ten je už free)
+                    free(current);  // Uvoľníme len ListItem, nie current->item (ten je už free)
                     current = next;
                 }
                 free(resolveLater);
